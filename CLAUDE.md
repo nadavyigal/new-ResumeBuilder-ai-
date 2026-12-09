@@ -151,6 +151,14 @@ See `tasks/lessons.md` when it exists. Until then, known patterns:
 - **Wrong Supabase project:** verify `NEXT_PUBLIC_SUPABASE_URL` subdomain matches your dashboard
 - **OpenAI timeout:** streaming responses need `export const maxDuration = 60` in the route file
 
+## Second Brain (Builder OS vault)
+
+Vault: `/Users/nadavyigal/Developer/Nadav Builder OS`. Product context, past decisions and lessons live there, not in this repo. Added 2026-12-09: in the 60 days before, no session opened it.
+
+- **Before planning** a feature, release, pricing or strategy change: read `02-Products/ResumeBuilder/ResumeBuilder Brain Map.md` (short, regenerated daily), then `grep -ril "<topic>"` the vault and open only the matching notes. Do not read `wiki-index.md` whole (about 14k tokens).
+- **After** a release, a durable decision or a lesson: add one dated line to `02-Products/ResumeBuilder/ResumeBuilder.md` under Current State, and one entry to `wiki-log.md`. The vault is backed up nightly; do not commit it from this repo.
+- Skip the vault for small fixes, copy edits and test-only work.
+
 ## Session End Rule: Nothing Stays Local
 
 Every session that produces committed code ends with a push and an open PR (or an explicit handoff) before declaring done. No exceptions. This applies to Claude Code, Codex, and Cursor alike.
