@@ -1,3 +1,12 @@
+# 2026-12-13: Plan for the lost-evidence guard (founder Wonderful benchmark)
+
+Current Phase: Resume quality; the full rewrite dropped facts and inflated "contributed" to "led" in the founder's own application.
+Active Story: plan only, docs/superpowers/plans/2026-12-13-lost-evidence-guard.md; 3 tasks: guard, wiring with one repair, eval case.
+Next Recommended Story: founder review of the plan, then implement Task 1 (evidence-guard.ts and tests).
+Blockers: founder OK on the plan.
+Last Validation: 2026-12-13 plan written against origin/main 7a4fa40; no code changed, no tests run.
+Last Updated: 2026-12-13
+
 # 2026-11-25: Eval judges on gpt-6-luna; nightly evaluates the production generator
 
 Current Phase: OpenAI model migration; gpt-4o-mini (old judge) shuts down 2027-01-14.
