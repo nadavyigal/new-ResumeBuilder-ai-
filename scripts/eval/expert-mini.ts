@@ -208,7 +208,7 @@ async function main() {
 
   const spend = ledger.totalCostUsd();
   const summary = {
-    models: { WRITER: tiers.selectModel('WRITER', 'gpt-4o'), FAST: tiers.selectModel('FAST', 'gpt-4o-mini') },
+    models: { WRITER: tiers.selectModel('WRITER', 'gpt-4o'), FAST: tiers.selectModel('FAST', tiers.TARGET_MODELS.FAST) },
     spendUsd: Number(spend.toFixed(4)),
     rewriteCallMs: { p50: [...rewriteLatencies].sort((a, b) => a - b)[Math.floor(rewriteLatencies.length / 2)] ?? 0, p95: p95(rewriteLatencies), max: Math.max(0, ...rewriteLatencies), over30s: rewriteLatencies.filter((x) => x > 30000).length, calls: rewriteLatencies.length },
     blockedRequests: ledger.blocked.length,

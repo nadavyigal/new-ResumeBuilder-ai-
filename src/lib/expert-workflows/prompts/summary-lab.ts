@@ -1,3 +1,4 @@
+import { TARGET_MODELS } from '../../model-tiers';
 import type { ExpertWorkflowContext, PromptBundle } from '../types';
 import { REPORT_SHAPE, expertLanguageRules, expertSystem, resumeEvidence, targetTags, wrap } from './common';
 
@@ -31,7 +32,7 @@ One JSON object: { "summary_options": [ { "angle": "leadership" | "technical" | 
     system,
     user,
     tier: 'FAST',
-    model: 'gpt-4o-mini',
+    model: TARGET_MODELS.FAST,
     temperature: 0.3,
     max_tokens: 1800,
   };

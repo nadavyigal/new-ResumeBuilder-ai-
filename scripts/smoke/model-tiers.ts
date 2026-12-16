@@ -20,7 +20,7 @@ import { generateQuickWins } from '../../src/lib/ats/quick-wins/generator';
 import { buildRefineSectionPrompt } from '../../src/lib/ai/prompt-builders/refineSectionPrompt';
 import { trackedChatCompletion } from '../../src/lib/posthog-ai';
 import { getOpenAI } from '../../src/lib/openai';
-import { adaptChatParams, selectModel } from '../../src/lib/model-tiers';
+import { TARGET_MODELS, adaptChatParams, selectModel } from '../../src/lib/model-tiers';
 import { generateValidatedOutput } from '../../src/lib/expert-workflows/orchestrator';
 import { buildRewritePrompt } from '../../src/lib/expert-workflows/prompts/rewrite';
 import { buildCoverLetterPrompt } from '../../src/lib/expert-workflows/prompts/cover-letter';
@@ -114,8 +114,8 @@ const COMMANDS = ['make my summary punchier', 'add Kubernetes to skills', 'expor
 async function main() {
   if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is not set');
   console.log(
-    `# models: WRITER=${selectModel('WRITER', 'gpt-4o').model} FAST=${selectModel('FAST', 'gpt-4o-mini').model} ` +
-      `effort FAST=${selectModel('FAST', 'gpt-4o-mini').reasoningEffort ?? '-'} WRITER=${selectModel('WRITER', 'gpt-4o').reasoningEffort ?? '-'}`
+    `# models: WRITER=${selectModel('WRITER', 'gpt-4o').model} FAST=${selectModel('FAST', TARGET_MODELS.FAST).model} ` +
+      `effort FAST=${selectModel('FAST', TARGET_MODELS.FAST).reasoningEffort ?? '-'} WRITER=${selectModel('WRITER', 'gpt-4o').reasoningEffort ?? '-'}`
   );
 
   // canonicalize (FAST) also produces the resume JSON the other sites need.
@@ -151,7 +151,7 @@ async function main() {
           jobDescription: c.jobDescription,
         } as any,
       });
-      const completion = await trackedChatCompletion(getOpenAI(), adaptChatParams(selectModel('FAST', 'gpt-4o-mini'), {
+      const completion = await trackedChatCompletion(getOpenAI(), adaptChatParams(selectModel('FAST', TARGET_MODELS.FAST), {
         temperature: 0.2,
         response_format: { type: 'json_object' },
         messages: [

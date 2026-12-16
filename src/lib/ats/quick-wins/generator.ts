@@ -19,7 +19,7 @@ import {
   keywordsPresentIn,
   type GroundingContext,
 } from './grounding';
-import { adaptChatParams, outputTokenCap, selectModel } from '@/lib/model-tiers';
+import { TARGET_MODELS, adaptChatParams, outputTokenCap, selectModel } from '@/lib/model-tiers';
 
 interface GenerateQuickWinsParams {
   resume_text: string;
@@ -127,7 +127,7 @@ async function requestQuickWins(
   messages: ChatMessage[],
   currentScore: number,
 ): Promise<{ raw: string; candidates: QuickWinSuggestion[] }> {
-  const selection = selectModel('FAST', 'gpt-4o-mini');
+  const selection = selectModel('FAST', TARGET_MODELS.FAST);
   const completion = await trackedChatCompletion(getOpenAI(), adaptChatParams(selection, {
     messages,
     response_format: { type: 'json_object' },

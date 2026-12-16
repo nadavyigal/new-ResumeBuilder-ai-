@@ -1,3 +1,4 @@
+import { TARGET_MODELS } from '../../model-tiers';
 import type { ExpertWorkflowContext, PromptBundle } from '../types';
 import { REPORT_SHAPE, expertLanguageRules, expertSystem, resumeEvidence, targetTags, wrap } from './common';
 
@@ -27,7 +28,7 @@ One JSON object: { "outreach_kit": { "linkedin_connect_note": string, "follow_up
     system,
     user,
     tier: 'FAST',
-    model: 'gpt-4o-mini',
+    model: TARGET_MODELS.FAST,
     temperature: 0.25,
     max_tokens: 1600,
   };

@@ -1,3 +1,4 @@
+import { TARGET_MODELS } from '../../model-tiers';
 import type { ExpertWorkflowContext, PromptBundle } from '../types';
 import { REPORT_SHAPE, evidenceTag, expertLanguageRules, expertSystem, resumeEvidence, targetTags, wrap } from './common';
 
@@ -27,7 +28,7 @@ One JSON object: { "screening_answers": [ { "question": string, "answer": string
     system,
     user,
     tier: 'FAST',
-    model: 'gpt-4o-mini',
+    model: TARGET_MODELS.FAST,
     temperature: 0.2,
     max_tokens: 2200,
   };
