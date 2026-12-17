@@ -1,3 +1,4 @@
+import { TARGET_MODELS } from '../../model-tiers';
 import type { ExpertWorkflowContext, PromptBundle } from '../types';
 import { REPORT_SHAPE, evidenceTag, expertLanguageRules, expertSystem, resumeEvidence, targetTags, wrap } from './common';
 
@@ -31,7 +32,7 @@ One JSON object: { "cover_letter_variants": [ { "angle": "concise" | "narrative"
     system,
     user,
     tier: 'WRITER',
-    model: 'gpt-4o',
+    model: TARGET_MODELS.WRITER,
     temperature: 0.25,
     max_tokens: 2600,
     reasoning_max_tokens: 6000,

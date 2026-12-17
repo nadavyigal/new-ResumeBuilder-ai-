@@ -9,7 +9,7 @@
  * enforceSeniorityTruth all still run on the output.
  */
 
-import { selectModel, type ModelSelection } from '@/lib/model-tiers';
+import { selectModel, TARGET_MODELS, type ModelSelection } from '@/lib/model-tiers';
 import {
   CONTENT_RULES,
   DATA_NOTICE,
@@ -145,9 +145,11 @@ Tailor the resume to the posting. Return only the JSON object.`;
 /**
  * Configuration for OpenAI API calls.
  * `model` is the code default only; OPENAI_MODEL_PLAN overrides it (selectOptimizerModel).
+ * gpt-4o shuts down 2027-01-14. This is the PLAN tier (full-quality tailoring), so the
+ * default is gpt-6.2-sol, not the FAST-tier Luna replacement OpenAI lists for gpt-4o.
  */
 export const OPTIMIZATION_CONFIG = {
-  model: 'gpt-4o',
+  model: TARGET_MODELS.PLAN,
   temperature: 0.35,
   maxTokens: 4000,
   /** Cap for reasoning models only (reasoning tokens count against it). */

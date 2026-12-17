@@ -2,8 +2,9 @@
  * OpenAI model tiers.
  *
  * Every model id used on the server comes from here. Each tier reads one env
- * var; the code default is passed by the call site, so a call site keeps its
- * current model until the env var is set. Rollback = unset the env var.
+ * var and falls back to the call site's code default. Live defaults are
+ * TARGET_MODELS. gpt-4o and gpt-4o-mini shut down on 2027-01-14. An env var
+ * still overrides the default; unsetting it returns to TARGET_MODELS.
  *
  *   OPENAI_MODEL_PLAN    core CV tailoring           target gpt-6.2-sol
  *   OPENAI_MODEL_WRITER  cover letters, rewrites     target gpt-6.1-terra
@@ -14,8 +15,8 @@
  * The gpt-5 / gpt-6 families are reasoning models. Checked against the live
  * API on 2026-11-23: they reject `temperature` (other than 1), `top_p` and
  * `max_tokens` (use `max_completion_tokens`), and gpt-6.2-sol rejects effort
- * "none". `adaptChatParams` handles all of that for reasoning ids only, so the
- * current non-reasoning defaults are sent exactly as before.
+ * "none". `adaptChatParams` handles all of that for reasoning ids only.
+ * A non-reasoning env override is sent exactly as before.
  */
 
 import type OpenAI from 'openai';
