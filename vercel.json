@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": { "deploymentEnabled": { "fix/resumely-fast-default": false } },
+  "git": { "deploymentEnabled": { "fix/resumely-fast-default": false, "cursor/migrate-remaining-openai-models-e46c": false } },
   "framework": "nextjs",
   "installCommand": "npm install",
   "buildCommand": "npm run build",

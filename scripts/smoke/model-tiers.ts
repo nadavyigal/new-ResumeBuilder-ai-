@@ -1,11 +1,10 @@
 /**
- * Live smoke test for the WRITER and FAST call sites: 5 fixed inputs per call
- * site, run once with the current models and once with the target models.
+ * Live smoke for the WRITER and FAST call sites: 5 fixed inputs per call site.
+ * Code defaults are the tier targets (gpt-6.1-terra / gpt-6-luna).
+ * OPENAI_MODEL_WRITER and OPENAI_MODEL_FAST still override them.
  * Calls the real OpenAI API with a local OPENAI_API_KEY. Not part of `npm test`.
  *
- *   npx tsx scripts/smoke/model-tiers.ts                       # current defaults
- *   OPENAI_MODEL_WRITER=gpt-6.1-terra OPENAI_MODEL_FAST=gpt-6-luna \
- *     npx tsx scripts/smoke/model-tiers.ts                     # target
+ *   npx tsx scripts/smoke/model-tiers.ts
  *
  * SMOKE_OUT=<file.json> writes the per-call rows. Validity is checked with the
  * same validators production uses (expert workflows) or the shape the caller
@@ -114,8 +113,8 @@ const COMMANDS = ['make my summary punchier', 'add Kubernetes to skills', 'expor
 async function main() {
   if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is not set');
   console.log(
-    `# models: WRITER=${selectModel('WRITER', 'gpt-4o').model} FAST=${selectModel('FAST', TARGET_MODELS.FAST).model} ` +
-      `effort FAST=${selectModel('FAST', TARGET_MODELS.FAST).reasoningEffort ?? '-'} WRITER=${selectModel('WRITER', 'gpt-4o').reasoningEffort ?? '-'}`
+    `# models: WRITER=${selectModel('WRITER', TARGET_MODELS.WRITER).model} FAST=${selectModel('FAST', TARGET_MODELS.FAST).model} ` +
+      `effort FAST=${selectModel('FAST', TARGET_MODELS.FAST).reasoningEffort ?? '-'} WRITER=${selectModel('WRITER', TARGET_MODELS.WRITER).reasoningEffort ?? '-'}`
   );
 
   // canonicalize (FAST) also produces the resume JSON the other sites need.

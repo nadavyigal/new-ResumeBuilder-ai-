@@ -1,3 +1,4 @@
+import { TARGET_MODELS } from '../../model-tiers';
 import type { ExpertWorkflowContext, PromptBundle } from '../types';
 import { REPORT_SHAPE, evidenceTag, expertLanguageRules, expertSystem, targetTags, wrap } from './common';
 
@@ -29,7 +30,7 @@ Before answering, check that every employer, title and date matches <current_res
     system,
     user,
     tier: 'WRITER',
-    model: 'gpt-4o',
+    model: TARGET_MODELS.WRITER,
     temperature: 0.2,
     max_tokens: 3500,
     reasoning_max_tokens: 8000,
