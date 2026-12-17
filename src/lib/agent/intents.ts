@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import type { Intent } from "./types";
-import { adaptChatParams, isReasoningModel, logModelUsage, readUsage, selectModel } from "@/lib/model-tiers";
+import { TARGET_MODELS, adaptChatParams, isReasoningModel, logModelUsage, readUsage, selectModel } from "@/lib/model-tiers";
 
 const INTENT_REGEX: Array<{ intent: Intent; pattern: RegExp }> = [
   { intent: "tip_implementation", pattern: /(implement|apply|use|do)\s+tip[s]?\s+(?:number\s+|#\s*)?\d+/i },
@@ -39,8 +39,8 @@ export async function classifyIntentLLM(command: string): Promise<Intent | null>
     // Reasoning models (smoke-tested 2026-11-23 on gpt-6-luna): at effort "low" the
     // 5-token budget goes to reasoning and the label is empty, so effort is "none".
     // Their tokenizer also needs more than 5 tokens for labels such as
-    // "add_skills" (cut to "add_sk"), so they get 16. gpt-4o-mini keeps 5.
-    const selection = selectModel("FAST", "gpt-4o-mini", "none");
+    // "add_skills" (cut to "add_sk"), so they get 16. Non-reasoning models keep 5.
+    const selection = selectModel("FAST", TARGET_MODELS.FAST, "none");
     const startedAt = Date.now();
     const resp = await openai.chat.completions.create(adaptChatParams(selection, {
       temperature: 0,

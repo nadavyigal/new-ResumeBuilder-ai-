@@ -22,20 +22,20 @@ describe('agent model tiers', () => {
     delete process.env.AGENT_SDK_MODEL;
   });
 
-  it('intent classifier: unchanged params on the current model, AGENT_SDK_MODEL ignored as before', async () => {
+  it('intent classifier: defaults to Luna and ignores AGENT_SDK_MODEL', async () => {
     process.env.AGENT_SDK_MODEL = 'gpt-4o';
     mockCreate.mockResolvedValue({ choices: [{ message: { content: 'export' } }] });
     expect(await classifyIntentLLM('export as PDF')).toBe('export');
     const params = mockCreate.mock.calls[0][0];
-    expect(params).toMatchObject({ model: 'gpt-4o-mini', temperature: 0, max_tokens: 5 });
+    expect(params).toMatchObject({ model: 'gpt-6-luna', reasoning_effort: 'none', max_completion_tokens: 16 });
   });
 
-  it('intent classifier on a reasoning model: effort none and a 16-token budget', async () => {
-    process.env.OPENAI_MODEL_FAST = 'gpt-6-luna';
+  it('intent classifier respects an explicit FAST override', async () => {
+    process.env.OPENAI_MODEL_FAST = 'gpt-6.1-terra';
     mockCreate.mockResolvedValue({ choices: [{ message: { content: 'add_skills' } }] });
     expect(await classifyIntentLLM('add Kubernetes to skills')).toBe('add_skills');
     const params = mockCreate.mock.calls[0][0];
-    expect(params).toMatchObject({ model: 'gpt-6-luna', reasoning_effort: 'none', max_completion_tokens: 16 });
+    expect(params).toMatchObject({ model: 'gpt-6.1-terra', reasoning_effort: 'none', max_completion_tokens: 16 });
     expect(params).not.toHaveProperty('temperature');
     expect(params).not.toHaveProperty('max_tokens');
   });

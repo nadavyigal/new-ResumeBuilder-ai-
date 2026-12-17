@@ -1,7 +1,7 @@
 import type { OptimizedResume } from "@/lib/ai-optimizer";
 import { getOpenAI } from "@/lib/openai";
 import { isPlaceholderValue } from "@/lib/resume/placeholder-values";
-import { adaptChatParams, logModelUsage, outputTokenCap, readUsage, selectModel, warnIfTruncated } from "@/lib/model-tiers";
+import { TARGET_MODELS, adaptChatParams, logModelUsage, outputTokenCap, readUsage, selectModel, warnIfTruncated } from "@/lib/model-tiers";
 import { wrap } from "@/lib/prompts/shared";
 
 const STRUCTURE_RESUME_SYSTEM_PROMPT = `You convert a resume into structured JSON.
@@ -275,7 +275,7 @@ export async function parseResumeToCanonical(rawText: string): Promise<Optimized
   }
 
   try {
-    const selection = selectModel("FAST", "gpt-4o-mini");
+    const selection = selectModel("FAST", TARGET_MODELS.FAST);
     const startedAt = Date.now();
     const response = await getOpenAI().chat.completions.create(adaptChatParams(selection, {
       temperature: 0.1,

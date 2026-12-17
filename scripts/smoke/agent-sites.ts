@@ -8,19 +8,19 @@
  */
 import OpenAI from 'openai';
 import { classifyIntentLLM } from '../../src/lib/agent/intents';
-import { adaptChatParams, selectModel } from '../../src/lib/model-tiers';
+import { TARGET_MODELS, adaptChatParams, selectModel } from '../../src/lib/model-tiers';
 
 const COMMANDS = ['make my summary punchier', 'add Kubernetes to skills', 'export as PDF', 'undo that', 'תשפר את הניסוח של הניסיון שלי'];
 
 async function main() {
-  console.log(`# FAST=${selectModel('FAST', 'gpt-4o-mini').model}`);
+  console.log(`# FAST=${selectModel('FAST', TARGET_MODELS.FAST).model}`);
   for (const command of COMMANDS) {
     const t = Date.now();
     const label = await classifyIntentLLM(command);
     console.log(JSON.stringify({ site: 'agent.classifyIntent', command, ok: label !== null, label, ms: Date.now() - t }));
   }
   // Negative control: the same 5-token call at effort "low" on a reasoning model.
-  const sel = selectModel('FAST', 'gpt-4o-mini', 'low');
+  const sel = selectModel('FAST', TARGET_MODELS.FAST, 'low');
   if (sel.reasoningEffort) {
     const r = await new OpenAI().chat.completions.create(adaptChatParams(sel, {
       temperature: 0, max_tokens: 5,

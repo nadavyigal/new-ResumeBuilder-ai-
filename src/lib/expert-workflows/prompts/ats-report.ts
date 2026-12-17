@@ -1,3 +1,4 @@
+import { TARGET_MODELS } from '../../model-tiers';
 import type { ExpertWorkflowContext, PromptBundle } from '../types';
 import { REPORT_SHAPE, expertLanguageRules, expertSystem, targetTags, wrap } from './common';
 
@@ -28,7 +29,7 @@ One JSON object: { "ats_report": { "keyword_match_analysis": [ { "keyword": stri
     system,
     user,
     tier: 'FAST',
-    model: 'gpt-4o-mini',
+    model: TARGET_MODELS.FAST,
     temperature: 0.15,
     max_tokens: 2200,
   };

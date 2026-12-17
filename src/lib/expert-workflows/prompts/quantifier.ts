@@ -1,3 +1,4 @@
+import { TARGET_MODELS } from '../../model-tiers';
 import type { ExpertWorkflowContext, PromptBundle } from '../types';
 import { REPORT_SHAPE, expertLanguageRules, expertSystem, targetTags, wrap } from './common';
 
@@ -54,7 +55,7 @@ One JSON object: { "bullet_rewrites": [ { "experience_index": number, "bullet_in
     system,
     user,
     tier: 'FAST',
-    model: 'gpt-4o-mini',
+    model: TARGET_MODELS.FAST,
     temperature: 0.1,
     max_tokens: 2200,
   };

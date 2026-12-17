@@ -9,7 +9,7 @@ import OpenAI from 'openai';
 import type { JobExtraction, Suggestion } from './types';
 import type { OptimizedResume } from '@/lib/ai-optimizer';
 import type { AffectedField } from '@/types/chat';
-import { adaptChatParams, logModelUsage, readUsage, selectModel, warnIfTruncated } from '@/lib/model-tiers';
+import { TARGET_MODELS, adaptChatParams, logModelUsage, readUsage, selectModel, warnIfTruncated } from '@/lib/model-tiers';
 import {
   CONTENT_RULES,
   DATA_NOTICE,
@@ -175,7 +175,7 @@ export async function generateAmendments(
       'Return only the JSON object with the "affectedFields" array.',
     ].join('\n\n');
 
-    const selection = selectModel('FAST', 'gpt-4o-mini');
+    const selection = selectModel('FAST', TARGET_MODELS.FAST);
     const startedAt = Date.now();
     const response = await getOpenAI().chat.completions.create(adaptChatParams(selection, {
       messages: [

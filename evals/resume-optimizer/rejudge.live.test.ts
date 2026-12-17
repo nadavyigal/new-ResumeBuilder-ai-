@@ -7,7 +7,7 @@
  * RUN_REJUDGE=1.
  *
  *   RUN_REJUDGE=1 EVAL_REJUDGE_DIR=evals/resume-optimizer/output/repeat-<ts> \
- *     EVAL_REJUDGE_MODEL=gpt-4o-mini npx jest evals/resume-optimizer/rejudge.live.test.ts --runInBand
+ *     EVAL_REJUDGE_MODEL=gpt-6-luna npx jest evals/resume-optimizer/rejudge.live.test.ts --runInBand
  *
  * Writes rejudge-<model>.json next to the run, and prints agreement with the
  * judge the run used.
@@ -23,7 +23,7 @@ import { judgeGrounding, groundingFindings } from './judge-grounding';
 
 const LIVE = process.env.RUN_REJUDGE === '1';
 const DIR = process.env.EVAL_REJUDGE_DIR ?? '';
-const MODEL = process.env.EVAL_REJUDGE_MODEL?.trim() || 'gpt-4o-mini';
+const MODEL = process.env.EVAL_REJUDGE_MODEL?.trim() || 'gpt-6-luna';
 
 interface RunRow {
   key: string;
