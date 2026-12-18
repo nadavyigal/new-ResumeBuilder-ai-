@@ -75,3 +75,6 @@ evals/**/output/
 
 # Supabase CLI local state (written by `supabase link`); never commit
 supabase/.temp/
+
+# Claude Code per-machine permissions (never commit; holds broad allow rules)
+.claude/settings.local.json

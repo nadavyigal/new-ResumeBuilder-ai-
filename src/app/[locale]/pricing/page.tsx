@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { localizedAlternates } from "@/lib/seo";
 import { Link } from "@/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,7 +15,8 @@ export async function generateMetadata({ params }: PricingPageProps): Promise<Me
   const t = await getTranslations({ locale, namespace: "meta.pricing" });
   return {
     title: t("title"),
-    description: t("description")
+    description: t("description"),
+    alternates: localizedAlternates("/pricing", locale)
   };
 }
 
