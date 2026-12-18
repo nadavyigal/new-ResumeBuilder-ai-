@@ -1,3 +1,12 @@
+# 2026-12-18: Guides no longer say the iPhone app runs the fit check
+
+Current Phase: AEO improvements plan; stories 1 to 3 live, story 4 is PR #233.
+Active Story: fix the claim in the good-fit and jobs-to-skip guides (EN + HE); the app has no Strong/Stretch/Skip label.
+Next Recommended Story: merge #233, then story 5 per the vault plan.
+Blockers: founder yes to merge (deploys the site).
+Last Validation: 2026-12-18 four one-line copy edits; CI build-test and E2E on the PR.
+Last Updated: 2026-12-18
+
 # 2026-12-18: AEO story 3, "which jobs to skip applying to" guide (EN + HE)
 
 Current Phase: Resumely AEO Phase 2, guide pages for questions where Claude recommended no product.

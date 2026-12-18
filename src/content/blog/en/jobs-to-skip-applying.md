@@ -86,7 +86,7 @@ Step 2 is the slowest part to do by hand, and Resumely can do it for you. Upload
 
 A Skip label is a prompt to check the posting yourself, not a final answer. The fit label and the Resumely Match Score are Resumely's estimate of how well your resume fits that one job. They are not a score from any employer's hiring system and not a promise of an interview. Dealbreakers, scam signs and whether you want the job are still your call.
 
-You can run the check free at [resumelybuilderai.com](https://www.resumelybuilderai.com), or in the Resumely iPhone app, in English or Hebrew.
+You can run the check free at [resumelybuilderai.com](https://www.resumelybuilderai.com), in English or Hebrew. To tailor your resume on your phone after that, there is the Resumely iPhone app, listed on the App Store as "Resume AI - CV Builder".
 
 ## Quick checklist
 
