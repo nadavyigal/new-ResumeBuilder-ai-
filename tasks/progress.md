@@ -1,3 +1,12 @@
+# 2026-12-18: AEO story 3, "which jobs to skip applying to" guide (EN + HE)
+
+Current Phase: Resumely AEO Phase 2, guide pages for questions where Claude recommended no product.
+Active Story: Story 3 (p23) blog posts en/he jobs-to-skip-applying.md; links to story 2 post, so merge after PR #230.
+Next Recommended Story: Story 4, tailor a resume on your phone (p07), with App Store link checked in a browser.
+Blockers: none; merge order is #229, #230, then this PR; founder yes needed to merge.
+Last Validation: 2026-12-18 tsc 0, lint 0 errors, seo-routing 3/3, build pass, remark render 8 h2 each, no raw pipes.
+Last Updated: 2026-12-18
+
 # 2026-11-25: Eval judges on gpt-6-luna; nightly evaluates the production generator
 
 Current Phase: OpenAI model migration; gpt-4o-mini (old judge) shuts down 2027-01-14.
