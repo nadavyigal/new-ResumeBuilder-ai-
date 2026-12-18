@@ -67,12 +67,7 @@ export default async function Home({ params }: HomePageProps) {
     "@type": "WebSite",
     name: "Resumely",
     url: pageUrl,
-    inLanguage: locale === "he" ? "he-IL" : "en-US",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${pageUrl}/blog?query={search_term_string}`,
-      "query-input": "required name=search_term_string"
-    }
+    inLanguage: locale === "he" ? "he-IL" : "en-US"
   };
 
   return (
