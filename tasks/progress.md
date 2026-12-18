@@ -1,10 +1,19 @@
 # 2026-12-18: Guide page "good fit before you apply" (AEO story 2)
 
-Current Phase: AEO improvements plan; story 1 is PR #229, unmerged.
+Current Phase: AEO improvements plan; story 1 (#229) merged 2026-12-18.
 Active Story: EN + HE blog guide answering "am I a good fit before I apply", Claude's open-ground question p05.
 Next Recommended Story: guide "which jobs to skip applying to" (p23), then "tailor your resume on your phone" (p07).
 Blockers: PR needs founder review; tables need remark-gfm (new dependency, not added).
 Last Validation: 2026-12-18 tsc 0, lint 0 errors, build ok, seo-routing 3/3, renders 7 sections; copy review approved.
+Last Updated: 2026-12-18
+
+# 2026-12-18: AI answers can tell Resumely from Resumly (AEO story 1)
+
+Current Phase: AEO improvements plan from the 2026-12-18 Claude audit (0 of 24 buyer answers named Resumely).
+Active Story: schema sameAs and "not Resumly", llms.txt, five canonicals; dropped fake blog SearchAction after review.
+Next Recommended Story: Phase 2 guide pages, starting with "how to tell if you're a good fit before applying".
+Blockers: PR needs founder yes to merge; decisions D1 to D4 in the vault plan.
+Last Validation: 2026-12-18 tsc 0, lint 0 errors, build ok, Jest seo 3/3 and pricing 1/1, local llms.txt 200.
 Last Updated: 2026-12-18
 
 # 2026-11-25: Eval judges on gpt-6-luna; nightly evaluates the production generator
