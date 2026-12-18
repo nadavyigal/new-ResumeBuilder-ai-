@@ -7,8 +7,12 @@ import { FeaturesBento } from "@/components/landing/features-bento";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { FinalCta } from "@/components/landing/final-cta";
 import { defaultLocale } from "@/locales";
+import { APP_STORE_URL, SITE_URL, localizedAlternates } from "@/lib/seo";
 
-const SITE_URL = "https://www.resumelybuilderai.com";
+const DESCRIPTION =
+  "Resumely is an AI resume tailor for job seekers, in English and Hebrew, on iPhone and the web. Paste a job posting to see a Resumely Match Score, your top gaps and missing keywords, apply targeted edits you control, and export a resume PDF and application package.";
+const DISAMBIGUATION =
+  "Resumely (resumelybuilderai.com, Hebrew: רזומלי) is not affiliated with Resumly (resumly.ai).";
 
 interface HomePageProps {
   params: Promise<{ locale: string }>;
@@ -17,19 +21,11 @@ interface HomePageProps {
 export async function generateMetadata({ params }: HomePageProps): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "meta.home" });
-  const pageUrl = locale === defaultLocale ? `${SITE_URL}/` : `${SITE_URL}/${locale}`;
 
   return {
     title: t("title"),
     description: t("description"),
-    alternates: {
-      canonical: pageUrl,
-      languages: {
-        en: `${SITE_URL}/`,
-        he: `${SITE_URL}/he`,
-        "x-default": `${SITE_URL}/`
-      }
-    }
+    alternates: localizedAlternates("/", locale)
   };
 }
 
@@ -43,9 +39,28 @@ export default async function Home({ params }: HomePageProps) {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "Resumely",
+    alternateName: "רזומלי",
     url: SITE_URL,
-    logo: `${SITE_URL}/images/og-image.jpg`,
-    sameAs: []
+    logo: `${SITE_URL}/opengraph-image`,
+    description: DESCRIPTION,
+    disambiguatingDescription: DISAMBIGUATION,
+    sameAs: [APP_STORE_URL]
+  };
+  const appSchema = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "Resumely",
+    alternateName: ["רזומלי", "Resume AI - CV Builder"],
+    description: DESCRIPTION,
+    disambiguatingDescription: DISAMBIGUATION,
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "iOS, Web",
+    inLanguage: ["en", "he"],
+    url: SITE_URL,
+    downloadUrl: APP_STORE_URL,
+    sameAs: [APP_STORE_URL],
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    publisher: { "@type": "Organization", name: "Resumely", url: SITE_URL }
   };
   const websiteSchema = {
     "@context": "https://schema.org",
@@ -75,6 +90,10 @@ export default async function Home({ params }: HomePageProps) {
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(appSchema) }}
         />
       </main>
       <Footer />

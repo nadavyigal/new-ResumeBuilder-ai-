@@ -1,6 +1,7 @@
 import { getAllPosts } from '@/lib/blog';
 import { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { localizedAlternates } from '@/lib/seo';
 import Image from 'next/image';
 import { Link } from '@/navigation';
 import { type Locale } from '@/locales';
@@ -16,6 +17,7 @@ export async function generateMetadata({ params }: BlogIndexPageProps): Promise<
   return {
     title: t('title'),
     description: t('description'),
+    alternates: localizedAlternates('/blog', locale),
   };
 }
 

@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { localizedAlternates } from '@/lib/seo';
 import { Link } from '@/navigation';
 import { type Locale } from '@/locales';
 
@@ -13,6 +14,7 @@ export async function generateMetadata({ params }: TermsPageProps): Promise<Meta
   return {
     title: t('title'),
     description: t('description'),
+    alternates: localizedAlternates('/terms', locale),
   };
 }
 

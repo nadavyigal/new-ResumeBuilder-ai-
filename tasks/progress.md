@@ -1,3 +1,12 @@
+# 2026-12-18: AI answers can tell Resumely from Resumly (AEO story 1)
+
+Current Phase: AEO improvements plan from the 2026-12-18 Claude audit (0 of 24 buyer answers named Resumely).
+Active Story: homepage schema with App Store sameAs and "not Resumly", llms.txt, canonicals on pricing, blog, contact, privacy, terms.
+Next Recommended Story: Phase 2 guide pages, starting with "how to tell if you're a good fit before applying".
+Blockers: PR needs founder yes to merge; decisions D1 to D4 in the vault plan.
+Last Validation: 2026-12-18 tsc 0, lint 0 errors, build ok, Jest seo 3/3 and pricing 1/1, local llms.txt 200.
+Last Updated: 2026-12-18
+
 # 2026-11-25: Eval judges on gpt-6-luna; nightly evaluates the production generator
 
 Current Phase: OpenAI model migration; gpt-4o-mini (old judge) shuts down 2027-01-14.
