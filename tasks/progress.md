@@ -1,3 +1,12 @@
+# 2026-12-18: AEO story 4, "tailor your resume on your phone" guide (EN + HE)
+
+Current Phase: Resumely AEO Phase 2, guide pages for questions where Claude recommended no product.
+Active Story: Story 4 (p07) blog posts en/he tailor-resume-on-phone.md; iPhone flow checked against listing and iOS code.
+Next Recommended Story: Story 5, tailor with AI without sounding fake (p24); fix fit-label app claim in stories 2-3.
+Blockers: none. App Store name stays "Resume AI - CV Builder" until founder decision D1.
+Last Validation: 2026-12-18 tsc 0, lint 0 errors, seo-routing 3/3, build pass, remark render 8 h2 each, no raw pipes.
+Last Updated: 2026-12-18
+
 # 2026-12-18: AEO story 3, "which jobs to skip applying to" guide (EN + HE)
 
 Current Phase: Resumely AEO Phase 2, guide pages for questions where Claude recommended no product.
