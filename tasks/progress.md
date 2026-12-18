@@ -4,7 +4,7 @@ Current Phase: AEO improvements plan; story 1 is PR #229, unmerged.
 Active Story: EN + HE blog guide answering "am I a good fit before I apply", Claude's open-ground question p05.
 Next Recommended Story: guide "which jobs to skip applying to" (p23), then "tailor your resume on your phone" (p07).
 Blockers: PR needs founder review; tables need remark-gfm (new dependency, not added).
-Last Validation: 2026-12-18 tsc 0, lint 0 errors, build ok, seo-routing 3/3, blog pipeline renders 7 sections, no raw tables.
+Last Validation: 2026-12-18 tsc 0, lint 0 errors, build ok, seo-routing 3/3, renders 7 sections; copy review approved.
 Last Updated: 2026-12-18
 
 # 2026-11-25: Eval judges on gpt-6-luna; nightly evaluates the production generator
