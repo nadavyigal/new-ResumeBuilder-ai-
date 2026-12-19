@@ -79,7 +79,7 @@ Resumely runs the same check for you. Upload your resume as a PDF and paste the 
 
 The Resumely Match Score and the fit label are Resumely's estimate of how well your resume fits that one job. They are not a score from any employer's hiring system and not a promise of an interview. Use them to decide where to spend your time, then make the edits yourself.
 
-You can run the check free at [resumelybuilderai.com](https://www.resumelybuilderai.com), or in the Resumely iPhone app, in English or Hebrew.
+You can run the check free at [resumelybuilderai.com](https://www.resumelybuilderai.com), in English or Hebrew. To tailor your resume on your phone after that, there is the Resumely iPhone app, listed on the App Store as "Resume AI - CV Builder".
 
 ## Quick checklist
 
