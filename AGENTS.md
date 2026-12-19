@@ -1,5 +1,7 @@
 # Repository Guidelines
 
+**Run `scripts/check.sh` before saying done.** (Lint, typecheck and Jest, the same as CI. Review rules: `REVIEW.md`.)
+
 ## Project Structure & Module Organization
 - `src/app`: Next.js routes, API handlers, layouts and pages.
 - `src/components`: Reusable React components (PascalCase files).
