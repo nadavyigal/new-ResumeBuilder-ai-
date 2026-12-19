@@ -1,3 +1,12 @@
+# 2026-12-19: scripts/check.sh and REVIEW.md (agent guardrails Wave 2)
+
+Current Phase: Agent guardrails Wave 2: one pre-done check command plus review rules in every product repo.
+Active Story: scripts/check.sh (lint, tsc, jest, optional --build), AGENTS.md pointer, REVIEW.md under 30 lines.
+Next Recommended Story: Wave 3 in a week: Stop hook that runs check.sh, verify skill, sandbox trial.
+Blockers: founder yes to merge (deploys the site, docs and script only).
+Last Validation: 2026-12-19 scripts/check.sh green in 61s: lint clean, tsc 0, Jest 1364 passed, 81 skipped.
+Last Updated: 2026-12-19
+
 # 2026-12-18: Guides no longer say the iPhone app runs the fit check
 
 Current Phase: AEO improvements plan; stories 1 to 3 live, story 4 is PR #233.
