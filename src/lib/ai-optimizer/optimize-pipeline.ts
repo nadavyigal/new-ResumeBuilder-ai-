@@ -1,7 +1,8 @@
 import OpenAI from 'openai';
-import { trackedChatCompletion, type AITraceOptions } from '@/lib/posthog-ai';
+import type { AITraceOptions } from '@/lib/posthog-ai';
+import { resolveOutputLanguage } from '../prompts/shared';
+import { dropEmptyOptionalFields, requestTailoredResume } from './optimizer-request';
 import {
-  RESUME_OPTIMIZATION_SYSTEM_PROMPT,
   RESUME_OPTIMIZATION_GAP_PROMPT,
   RESUME_TRUTH_REPAIR_PROMPT,
   OPTIMIZATION_CONFIG,
@@ -9,9 +10,11 @@ import {
 } from '../prompts/resume-optimizer';
 import { optimizeResume, type OptimizedResume } from './index';
 import { normalizeExperienceBullets, countBullets } from './normalize-experience';
-import { enforceJobAdTruth, type TruthGuardReport } from './job-ad-terms';
+import { enforceJobAdTruth, type HeldPhrase, type TruthGuardReport } from './job-ad-terms';
+import { enforceSeniorityTruth, type SeniorityGuardReport } from './seniority-claims';
 import { scoreOptimization, resumeJsonToText } from '@/lib/ats/integration';
-import { assessLift, MIN_MEANINGFUL_LIFT, type LiftAssessment } from '@/lib/ats/lift';
+import { assessLift, unavailableLift, MIN_MEANINGFUL_LIFT, type LiftAssessment } from '@/lib/ats/lift';
+import { toWireGain } from '@/lib/ats/wire-gain';
 import { extractJobData } from '@/lib/ats/extractors/jd-extractor';
 import { buildJobDataFromExtractedJson } from '@/lib/ats/job-data-resolver';
 import type { ATSScoreOutput } from '@/lib/ats/types';
@@ -35,11 +38,25 @@ export interface OptimizationPipelineResult {
    * outside runOptimizePipeline.
    */
   truthGuard?: TruthGuardReport;
+  /**
+   * What the seniority and scope guard corrected: promoted titles, inflated years,
+   * unearned leadership claims. Counts only. Absent only on results built outside
+   * runOptimizePipeline.
+   */
+  seniorityGuard?: SeniorityGuardReport;
+  /** Job-post phrases held back for the user to confirm. Present only with `confirmJobPhrases`. */
+  heldPhrases?: HeldPhrase[];
 }
 
 type OptimizationPipelineOptions = {
   jobExtractedJson?: Record<string, unknown>;
   aiTrace?: AITraceOptions;
+  /**
+   * Hold job-post phrases back as "Add only if true" items instead of shipping
+   * them. Only for clients that show those items (web review page); off for
+   * everyone else, so installed iOS builds see no change.
+   */
+  confirmJobPhrases?: boolean;
 };
 
 function getOpenAIClient(): OpenAI {
@@ -52,54 +69,20 @@ function getOpenAIClient(): OpenAI {
 
 async function callOpenAIWithGapPrompt(
   userPrompt: string,
-  systemPrompt: string,
-  isHebrew: boolean,
   aiTrace?: AITraceOptions
 ): Promise<OptimizedResume | null> {
   try {
     const openai = getOpenAIClient();
-
-    const languageInstruction = isHebrew
-      ? `\n\nHEBREW OUTPUT REQUIREMENT:
-- Write all resume content values in Hebrew.
-- Keep JSON field names in English exactly as required by the schema.
-- Preserve natural right-to-left Hebrew phrasing.
-- Keep proper nouns (company names, product names, tools) in their original form when needed.
-- Use truthful, professional Hebrew and avoid unnecessary English text.`
-      : '';
-
-    const completion = await trackedChatCompletion(
-      openai,
-      {
-        model: OPTIMIZATION_CONFIG.model,
-        temperature: OPTIMIZATION_CONFIG.temperature,
-        max_tokens: OPTIMIZATION_CONFIG.maxTokens,
-        response_format: { type: 'json_object' },
-        messages: [
-          {
-            role: 'system',
-            content: systemPrompt + languageInstruction,
-          },
-          {
-            role: 'user',
-            content: userPrompt,
-          },
-        ],
-      },
-      aiTrace || { traceName: 'optimize' },
-      { timeout: OPTIMIZATION_CONFIG.timeout }
-    );
-
-    const responseContent = completion.choices[0]?.message?.content;
-    if (!responseContent) {
+    const { content } = await requestTailoredResume(openai, userPrompt, aiTrace || { traceName: 'optimize' }, {
+      timeout: OPTIMIZATION_CONFIG.timeout,
+    });
+    if (!content) {
       return null;
     }
 
     // WP-64: normalize the bullet key here too — the gap pass is a second,
     // independent model call and drifts the same way.
-    return normalizeExperienceBullets(
-      JSON.parse(responseContent) as OptimizedResume
-    );
+    return dropEmptyOptionalFields(normalizeExperienceBullets(JSON.parse(content) as OptimizedResume));
   } catch (error) {
     console.error('Gap-prompt OpenAI call failed:', error);
     return null;
@@ -135,6 +118,8 @@ export function stripFabricatedMetrics(resume: OptimizedResume, originalResumeTe
         cleaned = cleaned
           // "by 20%", "to 20%"
           .replace(new RegExp(`\\s*(?:by|to)\\s+${escaped}\\b`, 'gi'), '')
+          // Hebrew "ב-20%", "ל-20%", "מ-20%": the preposition is attached to the number
+          .replace(new RegExp(`\\s*[בלמ]-?${escaped}`, 'g'), '')
           // "20% improvement/increase/reduction/growth/gain (in/to)"
           .replace(new RegExp(`${escaped}\\s+(?:improvement|increase|reduction|growth|gain)\\s*(?:in|to)?`, 'gi'), '')
           // leftover bare percentage
@@ -243,12 +228,13 @@ function buildGapsFromAtsResult(
 }
 
 /**
- * Runs the optimizer, then the job-ad terms guard on the candidate it would return.
+ * Runs the optimizer, then the job-ad terms guard and the seniority guard on the
+ * candidate it would return.
  *
- * The guard runs once on the final candidate rather than on each pass, so it costs
- * nothing when the rewrite is clean and at most one repair call when it is not. If
- * the guard changes the résumé, the result is rescored, so the score the user sees
- * describes the résumé they get.
+ * The guards run once on the final candidate rather than on each pass, so they cost
+ * nothing when the rewrite is clean and at most one repair call when it is not (the
+ * seniority guard never calls the model). If either guard changes the résumé, the
+ * result is rescored, so the score the user sees describes the résumé they get.
  */
 export async function runOptimizePipeline(
   resumeText: string,
@@ -256,17 +242,16 @@ export async function runOptimizePipeline(
   options?: OptimizationPipelineOptions
 ): Promise<OptimizationPipelineResult> {
   const selected = await selectCandidate(resumeText, jobDescription, options);
-  const isHebrew = /[֐-׿]/.test(resumeText) || /[֐-׿]/.test(jobDescription);
+  const outputLanguage = resolveOutputLanguage(resumeText, jobDescription);
 
   const guarded = await enforceJobAdTruth(selected.optimizedResume, {
     resumeText,
     jobDescription,
+    holdJobPhrases: options?.confirmJobPhrases === true,
     repair: async (candidate, issues) => {
       const trace = options?.aiTrace ?? { traceName: 'optimize' };
       const repaired = await callOpenAIWithGapPrompt(
-        RESUME_TRUTH_REPAIR_PROMPT(resumeText, candidate, issues),
-        RESUME_OPTIMIZATION_SYSTEM_PROMPT,
-        isHebrew,
+        RESUME_TRUTH_REPAIR_PROMPT(resumeText, candidate, issues, outputLanguage),
         {
           ...trace,
           // Rides on the existing $ai_generation event: counts only, no terms, no résumé text.
@@ -292,28 +277,53 @@ export async function runOptimizePipeline(
     removed: report.removedTerms.length,
     restored: report.restoredTerms.length,
     unresolved: report.unresolvedTerms.length,
+    jobPhrases: report.jobPhrasesBefore.length,
+    jobPhraseBulletsCleaned: report.jobPhraseBulletsCleaned,
+    jobPhrasesUnresolved: report.jobPhrasesUnresolved.length,
   });
 
-  if (!guarded.changed) return { ...selected, truthGuard: report };
+  // Never calls the model: it restores, lowers or cuts against the original résumé.
+  const seniority = enforceSeniorityTruth(guarded.resume, resumeText);
+  const seniorityGuard = seniority.report;
+  if (seniority.changed || seniorityGuard.unresolved > 0) {
+    console.warn('Pipeline seniority guard:', seniorityGuard);
+  }
+  const finalResume = seniority.resume;
 
+  const heldPhrases = guarded.held.length > 0 ? { heldPhrases: guarded.held } : {};
+  const guards = { truthGuard: report, seniorityGuard, ...heldPhrases };
+  if (!guarded.changed && !seniority.changed) return { ...selected, ...guards };
+
+  // The scorer throws when it cannot measure (WP-45 D8); a 0 with zero confidence
+  // is no measurement either. Both mean the same here.
   const rescored = await scoreOptimization({
     resumeOriginalText: resumeText,
-    resumeOptimizedJson: guarded.resume,
+    resumeOptimizedJson: finalResume,
     jobDescriptionText: jobDescription,
     jobExtractedJson: options?.jobExtractedJson,
+  }).catch((error: unknown) => {
+    console.warn('Pipeline guards: rescoring failed', error instanceof Error ? error.message : error);
+    return null;
   });
-  if (rescored.ats_score_optimized === 0 && rescored.confidence === 0) {
-    // The scorer's zero-confidence fallback. Ship the corrected résumé with the last
-    // real score rather than a 0 the user would read as a verdict.
-    console.warn('Pipeline truth guard: rescoring returned the zero-confidence fallback, keeping the prior score');
-    return { ...selected, optimizedResume: guarded.resume, truthGuard: report };
+  if (!rescored || (rescored.ats_score_optimized === 0 && rescored.confidence === 0)) {
+    // The pass-1 score describes the résumé before the guards changed it, and a 0
+    // would read as a verdict. Ship the corrected résumé with its real baseline and
+    // no after-score, marked unavailable.
+    console.warn('Pipeline guards: corrected résumé could not be rescored, score unavailable');
+    return {
+      ...selected,
+      optimizedResume: finalResume,
+      atsResult: baselineOnly(selected.atsResult),
+      lift: unavailableLift(selected.atsResult.ats_score_original, selected.passesUsed),
+      ...guards,
+    };
   }
   return {
     ...selected,
-    optimizedResume: guarded.resume,
+    optimizedResume: finalResume,
     atsResult: rescored,
     lift: liftFor(rescored, selected.passesUsed),
-    truthGuard: report,
+    ...guards,
   };
 }
 
@@ -322,10 +332,9 @@ async function selectCandidate(
   jobDescription: string,
   options?: OptimizationPipelineOptions
 ): Promise<OptimizationPipelineResult> {
-  const hebrewPattern = /[֐-׿]/;
-  const isHebrew = hebrewPattern.test(resumeText) || hebrewPattern.test(jobDescription);
+  const outputLanguage = resolveOutputLanguage(resumeText, jobDescription);
 
-  console.log('Pipeline start:', { isHebrew, resumeLen: resumeText.length });
+  console.log('Pipeline start:', { outputLanguage, resumeLen: resumeText.length });
 
   // Step 1: Extract JD structure (use parsed_data fallbacks when available)
   const jobExtraction = options?.jobExtractedJson
@@ -342,12 +351,10 @@ async function selectCandidate(
     missingKeywords: initialGaps.missingKeywords.length,
   });
 
-  const gapUserPrompt = RESUME_OPTIMIZATION_GAP_PROMPT(resumeText, jobDescription, initialGaps);
+  const gapUserPrompt = RESUME_OPTIMIZATION_GAP_PROMPT(resumeText, jobDescription, initialGaps, { outputLanguage });
 
   let candidate1: OptimizedResume | null = await callOpenAIWithGapPrompt(
     gapUserPrompt,
-    RESUME_OPTIMIZATION_SYSTEM_PROMPT,
-    isHebrew,
     options?.aiTrace
   );
 
@@ -415,12 +422,15 @@ async function selectCandidate(
   console.log('Pipeline: running pass 2');
   const gaps2 = buildGapsFromAtsResult(score1, jobExtraction.must_have);
   const candidate1Text = resumeJsonToText(candidate1);
-  const gapPrompt2 = RESUME_OPTIMIZATION_GAP_PROMPT(candidate1Text, jobDescription, gaps2);
+  // Pass 2 gets the original résumé as the only evidence and pass 1 as the draft
+  // to improve, so nothing pass 1 invented can become a "fact" here.
+  const gapPrompt2 = RESUME_OPTIMIZATION_GAP_PROMPT(resumeText, jobDescription, gaps2, {
+    outputLanguage,
+    draftText: candidate1Text,
+  });
 
   const candidate2Raw: OptimizedResume | null = await callOpenAIWithGapPrompt(
     gapPrompt2,
-    RESUME_OPTIMIZATION_SYSTEM_PROMPT,
-    isHebrew,
     options?.aiTrace
   );
 
@@ -468,6 +478,54 @@ async function selectCandidate(
 
   console.log('Pipeline: pass 1 wins over pass 2');
   return { optimizedResume: candidate1, atsResult: score1, passesUsed: 2, lift: liftFor(score1, 2) };
+}
+
+/**
+ * The scorer output with only its measured baseline: the optimized side, gaps and
+ * quick wins described the résumé before the guard changed it. The optimized side
+ * mirrors the baseline so the type holds; `lift.scoreUnavailable` marks it.
+ */
+function baselineOnly(score: ATSScoreOutput): ATSScoreOutput {
+  return {
+    ...score,
+    ats_score_optimized: score.ats_score_original,
+    subscores: score.subscores_original,
+    suggestions: [],
+    quick_wins: undefined,
+    confidence: 0,
+  };
+}
+
+/**
+ * The `fit` block `/api/optimize` returns for the fit check (iOS decodes every field
+ * as optional). Unchanged for a measured run. For an unmeasured one: the baseline,
+ * then nulls and no gaps, never a 0 or the pre-guard numbers. `scoreUnavailable` is
+ * additive; installed builds ignore it and, with `displayScores` false, show no pair.
+ */
+export function toWireFit(result: Pick<OptimizationPipelineResult, 'atsResult' | 'lift'>) {
+  const ats = result.atsResult;
+  const unavailable = result.lift.scoreUnavailable === true;
+  return {
+    currentScore: ats.ats_score_original,
+    potentialScore: unavailable ? null : ats.ats_score_optimized,
+    delta: unavailable ? null : result.lift.delta,
+    displayScores: result.lift.displayScores,
+    confidence: unavailable ? null : ats.confidence,
+    scoreVersion: ats.metadata?.score_version ?? null,
+    // Already filtered through the S4 credibility gate upstream, so page
+    // furniture like "about" or "key responsibilities" cannot appear here.
+    topGaps: unavailable
+      ? []
+      : (ats.suggestions ?? []).slice(0, 3).map((s) => ({
+          title: s.text,
+          // Integer on the wire, always. A fractional gain fails the iOS
+          // decode of this entire response, not just this field. See
+          // `@/lib/ats/wire-gain`.
+          estimatedGain: toWireGain(s.estimated_gain),
+          category: s.category,
+        })),
+    scoreUnavailable: unavailable,
+  };
 }
 
 /**

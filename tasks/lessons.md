@@ -1,5 +1,145 @@
 # Lessons Learned — ResumeBuilder
 
+## A secret-scanning hook only catches the shapes it lists (2026-11-11)
+
+**Symptom:** a Supabase personal access token sat in `mcp.json` in this public repo for 13 months, and a production `service_role` key sat in `full-verification.js` for 10.
+
+**Root cause:** both predate `.githooks/pre-commit`, whose pattern list had no `sbp_` shape, and the hook is only active after `git config core.hooksPath .githooks` in each clone.
+
+**Rule:** when a new provider's key format appears, add its pattern to the hook in the same PR. Never paste a key into a script "just to test"; read it from the environment. Deleting a leaked key from the tree does not revoke it: rotate first.
+
+## Hebrew copy: never put a Latin word, a colon and a number side by side (2026-11-05)
+
+**Symptom:** on `/he/terms`, "5 הורדות PDF: 3.99$" rendered with the colon and the price in the wrong order, and a plain-text URL broke at its hyphen into two pieces read in the wrong order.
+
+**Root cause:** the Unicode bidi algorithm groups "PDF: 3.99$" into one left-to-right run inside a right-to-left line, so the neutral colon lands on the wrong side.
+
+**Rule:** in Hebrew strings, put a Hebrew word between Latin text and a number ("חבילה של 5 הורדות PDF ב-3.99$"), and render long URLs as links with a Hebrew label, never as text. Check every Hebrew string with numbers or Latin words in a browser, not only in the JSON.
+
+## Funnel overrides decide what /he shows (2026-10-31)
+
+**Symptom:** a Hebrew copy fix in `src/messages/he.json` alone would change nothing on `/he`.
+
+**Root cause:** `src/i18n.ts` merges `src/messages-overrides/funnel/<locale>.json` last, and that file repeats most of `landing.*`. `HeroSection` and its `landing.hero.*` strings are also dead: the home hero is `FreeATSChecker`.
+
+**Rule:** for landing copy, change both files and read the result in a browser. `tests/contracts/he-landing-copy.test.ts` pins the audited lines in both.
+
+## A still-valid signed Apple payload can be replayed after a refund (2026-10-29)
+
+**Symptom:** Codex P1 on #204. After a REFUND notification revoked a subscription, sending the original, pre-refund signed transaction to `/api/v1/iap/verify` cleared `revoked_at` and switched the plan back on. Same class as the consumable "refund before grant" hole fixed on #197.
+
+**Root cause:** Apple's signature proves a payload is genuine, not that it is current. A JWS signed before the refund stays valid forever and carries no `revocationDate`. The upsert treated "same transaction, no revocation" as the newer truth.
+
+**Fix:** `upsert_subscription` (`20261030094500_pricing_v2.sql`) leaves `revoked_at` unchanged for the transaction the row already holds when its expiry is not later; only a later-expiry renewal overwrites it from its payload. Refunds, revokes and `REFUND_REVERSED` go through `set_subscription_revocation`, ordered by the notification's `signedDate` (`revocation_signed_at`). Renewal info is ordered by its `signedDate` (`renewal_signed_at`), so a late older notification answers `stale`.
+
+**Rule:** for every Apple-signed input, decide which field orders it (expiry for transactions, `signedDate` for renewal info) and never let an equal-or-older payload undo a stricter state (revoked, refunded, auto-renew off). Test it by replaying the old payload after the newer one.
+
+## `REVOKE ... FROM PUBLIC` does not lock a Supabase function (2026-10-22)
+
+**Symptom:** the local database test for PR #195 replayed the production baseline and found `anon` could execute `consume_credit` and `grant_apple_credits`. Both are SECURITY DEFINER and trust `p_user_id`, so any client could have granted itself Apple credits.
+
+**Root cause:** Supabase sets default privileges that grant every new `public` function to `anon` and `authenticated` directly. The baseline only says `REVOKE ALL ... FROM PUBLIC`, which removes the PUBLIC grant and leaves the two role grants. The R1 migration `20260922000000_revoke_client_definer_exec.sql` revoked those grants in production, but the baseline dump that replaced the history keeps only `FROM PUBLIC`, so every fresh replay (Supabase branch, local, staging) reopens the hole. The same replay leaves 12 other baseline SECURITY DEFINER functions callable by `anon` (for example `increment_rate_limit`, `cleanup_old_files`); that is a separate follow-up migration.
+
+**Fix:** `supabase/migrations/20261021120000_export_credits.sql` revokes from `public, anon, authenticated` and grants `service_role` only, for every credit-writing function. `scripts/tests/export-credits-local-db.mjs` checks the ACL and makes real `anon` and `authenticated` calls that must fail with 42501.
+
+**Rule:** every SECURITY DEFINER function gets `revoke all on function ... from public, anon, authenticated;` then an explicit grant, in the same migration that creates it. Test it by calling it as `anon` and `authenticated`, not by reading the dump.
+
+## A new Supabase function is callable by every client unless you revoke it (2026-10-22)
+
+**Symptom:** A SECURITY DEFINER function written for the server only was callable through `/rpc` by `anon` and `authenticated` on a fresh replay, so any client could run it and bypass RLS.
+
+**Cause:** Postgres grants EXECUTE on every new function to PUBLIC, and the baseline's default privileges also grant new `public` functions to `anon` and `authenticated`. `revoke ... from public` alone leaves the role grants.
+
+**Fix:** `20261022120000_harden_security_definer_grants.sql` revokes both defaults for functions postgres creates. From that migration on, a function created by role postgres (what migrations and the SQL editor use) has no client EXECUTE, in any schema.
+
+**Rule:** A new function a client must call (a browser or app `rpc()`, a helper used inside an RLS policy, or a function from a later `create extension`) needs an explicit `grant execute ... to authenticated`. A server-only function needs nothing. Prove grants with real roles (`set local role anon`), not by reading the migration.
+
+## The hiring company's name is not a skill (2026-10-15)
+
+**Symptom:** on a real optimization for "Business Development Manager - Ad tech at Appstock", the dashboard Quick fixes banner said "Skills/Tools: appstock" and "Improved appstock by [X%] by [action]" (Hebrew too: "שיפרתי appstock ב-[X%]").
+
+**Root cause:** two defects. (1) Job ads name their employer in their duties ("Drive revenue growth for Appstock", "Represent Appstock at industry events"). The requirement atomizer and the capitalised-word fallback both read the name as a skill, even when the scraper had stored `company_name: "Appstock"`. It was also a must-have no résumé can hold, so it held the keyword score down. (2) `MainIssuesSummary` filled the metrics example's `{metric}` with the first missing skill, so any skill read as a number to improve.
+
+**Fix:** `src/lib/ats/extractors/company-names.ts` finds the employer (company fields, "<Title> at <Company>" heading, "<Company> is looking for", "About <Company>", "Company:", "At <Company>, we") and removes it from requirement terms in `extractJobData` and `buildJobDataFromExtractedJson`. The metrics example now uses its own fallback term ("a core KPI").
+
+**Rules:**
+1. Before an extracted term reaches the user as a "missing skill", ask whether any résumé could ever contain it. The employer's name, the job title and section headings cannot.
+2. Fill a template slot only with a value of the slot's kind. A skill in a metric slot reads as nonsense even when the skill is real.
+3. A filter that removes words from requirements must fail closed on doubt, because a false positive deletes a real skill. Review of #187 (2026-10-16) found five ways the first version got it wrong: "About Engineering" read as an employer (deleted "engineering"); "The Trade Desk" refused because it starts with "The"; a prepended title hid the ad's own first-line heading; "Bank of America" missed because of the lowercase "of"; and Salesforce hiring for "Salesforce administration" lost the product. Now: "About <Name>" is read only when nothing stronger names the employer, a company field is trusted as given, title and ad are scanned apart, connectors are allowed, and a name the ad uses as a product ("experience with X", "X administration") is never removed. Round 2: a first-line "X at Y" counts only when X names a job, and "About Y" only when Y looks like a proper name or the ad repeats it.
+4. After four review rounds of edge cases (2026-10-18), the rule is evidence strength, not more patterns: remove the employer only on a known company field, a first-line "<Title> at <Company>", a "Company:" label, or a name the ad repeats. A name made only of department words ("Customer Success") is never the employer. When the evidence is weak, keep the requirement: a company name left in the list costs a little score, a deleted skill is a false gap.
+
+## A rescore after a guard must never fall back to the score it replaced (2026-10-16)
+
+**Symptom:** when the truth guard changed the résumé and the rescore came back as the scorer's zero-confidence fallback, `runOptimizePipeline` returned `{ ...selected, optimizedResume: guarded.resume }`: the pass-1 score and lift, measured on the résumé before the guard, shipped beside a different document. Worse, the scorer has thrown instead of returning that fallback since WP-45 D8, so the usual failure was a 500 from `/api/optimize` and the user lost a correct, guarded résumé.
+
+**Fix:** both failures (a throw, or 0 with zero confidence) return the guarded résumé with its real baseline, no after-score and `lift.scoreUnavailable: true` (`unavailableLift` in `src/lib/ats/lift.ts`). `toWireFit` sends `potentialScore`, `delta` and `confidence` as null, `topGaps` empty and an additive `scoreUnavailable`; every `fit` field is optional on iOS, so installed builds decode it and, with `displayScores` false, show no pair.
+
+**Rules:**
+1. A cached measurement belongs to the document it measured. When the document changes, rescore or say "unavailable"; never carry the old number forward.
+2. When a callee changes from returning a sentinel to throwing, every caller that checked the sentinel needs a `catch` too.
+3. An unmeasured run is not a no-lift run: do not count it in `optimization_no_lift`.
+## A rewrite prompt cannot stop promotion; check titles, years and leadership claims after it (2026-10-07, consolidated 2026-10-16)
+
+**Symptom:** the optimizer retitled an individual contributor "Engineering Manager", claimed "8+ years" on a three-year career, and wrote "leading teams" for someone who mentored 2 interns. The nightly judge passed every one.
+
+**Fix:** `src/lib/ai-optimizer/seniority-claims.ts` compares each claim with the original résumé after the rewrite and corrects it without a model call, the same posture as `job-ad-terms.ts` and `stripFabricatedMetrics`. #161 (a competing guard with a model repair) was folded in on 2026-10-16: its prompt rule ("Never raise seniority or scope"), its Hebrew title and management patterns, and its "management experience" claim. The same day a probe found #164 still missed both batch 3 failures #161 was opened for (a summary calling a logistics officer "מנהל תפעול", and "team of 3" grown to "org of 30"); those checks were ported too.
+
+**Rules:**
+1. Every new deterministic check runs against the calibration outputs before it ships: zero honest outputs may change.
+2. A leadership pattern must not match through a preposition, or "Led planning for the team" (true) reads as "led the team" (false).
+3. Evidence for a role comes from that role's own block (header lines and bullets). Career-wide evidence let a later manager job excuse a promoted earlier role (PR Steward, 2026-10-13).
+4. Read a role header as a block and accept a title only if it names a job. Reading only the adjacent line restored "New York, NY" as a title.
+5. Count years in roles, not from the first start date: a gap is not experience.
+6. Before closing one of two competing PRs, run the loser's own test inputs against the survivor. A commit message saying "folded in" is not proof.
+7. A Hebrew preposition is attached to the number it governs ("ב-35%"). Removing only the number leaves "ב-." in the shipped text; remove the preposition with it. The planted cases in `evals/resume-optimizer/planted.ts` check for anything left hanging.
+
+## A truth guard that silently deletes claims takes points from people the claim is true for (2026-10-12)
+
+**Symptom:** the optimizer bullet guard (#169) cut job-post phrases such as "non-technical stakeholders" that the résumé did not state. Measured on the Maya fixture, each phrase was worth about 3 points, so every user lost them, including users who really had done the thing and simply had not written it down.
+
+**Decision (founder):** never ship an unconfirmed claim, and never take a score away without asking. The guard now *holds* job-post phrases instead of deleting them, and the web review page offers each one as "Add only if true", unselected. Confirming restores the optimizer's line and its score exactly (Maya: optimizer 52, confirmed 52, declined 50). Only clients that can show the item opt in (`confirmJobPhrases`); installed iOS builds keep the old behaviour until their own UI ships.
+
+**Rules:**
+1. When a guard removes something that might be true, offer it back to the user rather than deleting it. The score then reflects only what the user stands behind.
+2. A behaviour change on a shared API needs an opt-in from clients that can render it. Installed native builds cannot, and silently degrading them is a product decision, not a default.
+
+## A better job-title parser can lower a correct candidate's score (2026-10-12)
+
+**Symptom:** the iOS free check showed "Align your headline or summary with the target title '{targetTitle}'". The job text ("Kesher Commerce is looking for a Data Analyst to join...") matched none of `extractJobTitle`'s patterns, so the title was empty and `fillTemplate` left the placeholder in.
+
+**Trap:** teaching `extractJobTitle` that sentence dropped the Data Analyst candidate from 52 to 48. With a target title, title_alignment compares against the resume's titles; `parsePdf` flattens the PDF to one line, the resume-side title parser finds none, and the analyzer returns 20 instead of the neutral 50 it returns when the job has no title. The offline calibration benchmark did not move because none of its cases use that sentence shape.
+
+**Fix:** guard the output (`createSuggestion` drops any suggestion with an unfilled `{placeholder}`), and parse the hiring sentence in a separate `extractHiringSentence` used only to label the saved job in upload-resume. Scoring reads `parsed_data`, not the row's title.
+
+**Rules:**
+1. A template with missing data must produce no suggestion, never a partly filled one. Check after filling, not by hoping every caller supplies every key.
+2. Before changing any extractor that feeds scoring, run one real fixture end to end and compare the score, not only the calibration benchmark. A benchmark only covers the shapes it contains.
+
+## Free-check quick wins copied the job post into the résumé (2026-10-11)
+
+**Symptom:** on the live free check, fictional candidates got "before/after" rewrites carrying the job's facts: "a portfolio of 60 mid-market accounts" (60 is the job's number), "reducing churn by tracking account health and acting early on risk" (a job duty), "learning objectives and storyboards" (never in the résumé). A real "38 of 41" became "[X%]". When OpenAI failed, the fallback appended "resulting in 25% improvement in efficiency" to a real bullet.
+
+**Root cause:** the quick-win prompt passed the job's responsibility sentences verbatim, numbers included, and asked for "relevant keywords from the job description". The only check on the output was length and JSON shape. Same class as the 2026-09-25 lesson below, in a second generator that lesson's fix never reached.
+
+**Fix:** `src/lib/ats/quick-wins/grounding.ts` rejects a rewrite that adds or drops a number, puts a placeholder over a real number, inflates a number, borrows any term the job uses and the résumé does not (only an action-verb swap such as "monitor" -> "track" is allowed), quotes a "before" that is not verbatim résumé text, or takes a number from another bullet (a summary may gather numbers only with their original wording). The first version allowed two job-only terms; the first live preview run used that room to append job duties, so the budget is zero. One repair retry with the reasons; no template padding. Fixtures and tests: `tests/fixtures/free-check-2026-10-11/`, `src/lib/ats/__tests__/free-check-truthfulness.test.ts`.
+
+**Rules:**
+1. Every AI surface that rewrites résumé text needs its own deterministic grounding check. A guard in the optimizer does not protect the free check. The reverse held a day later: the optimizer's tool-only guard let "non-technical stakeholders" into a bullet on iOS (2026-10-12). Both paths now share `findJobOnlyTerms` in `src/lib/ats/quick-wins/grounding.ts`; a third rewriting surface must call it too.
+2. Never pad a short AI result with template claims. Fewer suggestions is an honest result.
+3. Filler keywords ("finish", "acting early risk", "write sql queries") come from clause atomization, not from the model. Fix them in `skill-phrase-extractor.ts` and re-run the calibration benchmark (zero score changes on 2026-10-11).
+
+## A red suite on main hides the bug behind it (2026-10-06)
+
+**Symptom:** 18 suites / 77 tests were red on main for months and every PR called them "pre-existing". Two were real product bugs (fragment skills written into resumes by "apply tip"; CamelCase keywords dropped by `extractKeywords`), one was a real missing Stripe webhook, and two suites had never run at all because they crashed at parse time.
+
+**Cause:** once a suite is red, a new failure inside it is invisible. A parse error hides every assertion in the file; a failing first line hides the lines after it.
+
+**Rules:**
+1. When fixing a stale assertion, run the file again and read what the *later* assertions say. The template suites only proved "no data loss" after the heading checks stopped failing first.
+2. A negative check against a string the output never contains (`not.toContain('CERTIFICATIONS')` when the HTML says `Certifications`) can never fail. Assert on the real markup.
+3. A test that needs OpenAI, the real Supabase project or a running server is gated behind an opt-in flag (`tests/helpers/live-gates.ts`), never left red in the default run.
+4. Never quarantine by name in CI. Fix the suite or gate it explicitly; CI runs the whole `npx jest`.
+
 ## English AI text inside the Hebrew page needs `dir="auto"` (2026-10-11)
 
 **Symptom:** on `/he` the free-check cards showed ".sales by region" and ".Estimated fit vs this job, not a hiring guarantee". `C++` would render as `++C`.
@@ -207,3 +347,31 @@ Always wrap the call in try/catch returning a JSON 400 so a bad PDF can never su
 **Never let a scrape silently produce a score.** Added `isThinExtraction` + `ThinJobExtractionError` thrown centrally in `extractJob`; `/api/upload-resume` now prefers pasted text and otherwise returns `422 JOB_URL_UNREADABLE`. Optimizing against an empty JD is worse than telling the user to paste it.
 
 **Reproduction caveat:** a real authwall only reproduces from a datacenter IP. Local curl/dev gets full content. Verify on a Vercel preview via the `?token=`-gated `/api/debug/scrape-check` route, not locally.
+
+## 2026-11-02 — DOM privacy selectors do not prove recorder-payload privacy
+
+A real local recording in posthog-js 1.310.1 exposed file-input filenames and a
+controlled textarea's value attribute despite `maskAllInputs: true`. Text masking
+on the displayed filename/result was insufficient. Block sensitive form controls
+from replay as well, and check full snapshots plus incremental events with
+fictional sentinels and a public positive control. Keep local payload evidence
+separate from hosted recording and production-configuration verification.
+
+## 2026-11-12 — The optimizer writes "Not specified" into fields it lacks
+
+**Symptom:** a tester's exported PDF showed "Not specified" in the header, beside every company and beside her university. Her original used icons for contact details and logos for employers, so the parser had nothing to give those fields. Production: 4 of 59 optimizations in 60 days carried "Not specified", "N/A" or "Not provided" at `experience[].location`, `education[].graduationDate/location/institution`, `experience[].startDate/endDate` and `contact.phone/location`. Parsed `resumes.canonical_data` had none: the optimize step adds them.
+**Cause:** both prompt schemas ask for every field as `"string"` with no rule for missing values, and `firstNonEmptyString` accepted any non-empty text.
+**Fix:** `src/lib/resume/placeholder-values.ts` clears whole-value stand-ins at the optimizer parse (`ai-optimizer/index.ts`), in `normalizeOptimizedResume` (falls back to the original value first) and before the expert-workflow save. Both prompts now say "empty string, never a placeholder".
+**Rule:** a prompt rule is not enough on its own; scrub model stand-ins at every persistence boundary, the same as the `responsibilities` alias. Find them in production with a JSON walk over `optimizations.rewrite_data` before guessing which field.
+
+## `.gitignore` `AI/` silently ignores `src/lib/ai/` new files (2026-11-23)
+
+**Symptom:** a new `src/lib/ai/models.ts` passed tsc, Jest and lint locally, was imported by four files, and was never committed. The pushed branch did not build.
+**Root cause:** `.gitignore` line 56 is `AI/`. On macOS (case-insensitive, `core.ignorecase=true`) it matches `src/lib/ai/`. Files already tracked there are unaffected, so the folder looks normal.
+**Rule:** do not add new files under `src/lib/ai/`; or run `git check-ignore -v <new file>` before committing. Verify a branch with a fresh clone + `tsc` when a new module is imported widely.
+
+## A free verb swap can claim sole ownership (2026-11-25)
+
+**Symptom:** on the gpt-6-luna Preview check, a Quick Win turned "Helped document release notes" into "Documented release notes".
+**Root cause:** the prompt said any action-verb swap is fine, and `inflatedClaims` checked added scope and authority, not dropped shared credit.
+**Rule:** a rewrite may swap one contribution word for another ("helped" -> "assisted"), never drop them all. Enforced in `dropsContribution` (`src/lib/ats/quick-wins/grounding.ts`), not only in the prompt.

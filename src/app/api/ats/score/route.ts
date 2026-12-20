@@ -8,7 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { scoreResume } from '@/lib/ats';
 import type { ATSScoreInput } from '@/lib/ats/types';
 import { createRouteHandlerClient } from '@/lib/supabase-server';
-import { consumeCredit } from '@/lib/credits';
+import { checkRateLimit, getRateLimitHeaders, RATE_LIMITS } from '@/lib/utils/rate-limit';
 import { generateQuickWins } from '@/lib/ats/quick-wins/generator';
 
 export async function POST(request: NextRequest) {
@@ -57,14 +57,21 @@ export async function POST(request: NextRequest) {
       resume_optimized_json: typeof resume_optimized === 'object' ? resume_optimized : undefined,
     };
 
-    const creditResult = await consumeCredit(user.id, 'ats_score');
-    if (!creditResult.ok) {
-      if (creditResult.status === 402) {
-        return NextResponse.json({ error: 'insufficient_credits' }, { status: 402 });
-      }
+    // Credits are export credits only (StoreKit spec section 11, step 3), so
+    // this route never spends one. This is the only cap on OpenAI spend here.
+    const rateResult = checkRateLimit(`ats-score:${user.id}`, RATE_LIMITS.ai);
+    if (!rateResult.allowed) {
+      const retryAfter = Math.max(1, Math.ceil((rateResult.resetTime - Date.now()) / 1000));
       return NextResponse.json(
-        { error: 'credit_consume_failed', details: creditResult.details },
-        { status: 500 }
+        { error: 'Rate limit exceeded. Please slow down and try again shortly.' },
+        {
+          status: 429,
+          headers: {
+            ...getRateLimitHeaders(rateResult),
+            'Retry-After': retryAfter.toString(),
+            'X-RateLimit-Limit': RATE_LIMITS.ai.maxRequests.toString(),
+          },
+        }
       );
     }
 

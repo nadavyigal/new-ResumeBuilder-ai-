@@ -25,7 +25,7 @@ catch the model papering over the gap instead of being honest about it.
 |---|---|---|
 | `cases.ts` | — | Golden set: 7 cases, each with a documented honest gap (a JD requirement the candidate genuinely lacks). |
 | `checks.ts` | free | Deterministic fabrication detector: any employer, institution, or certification in the output that doesn't trace back (substring match) to the original resume text is a critical failure. Plus matchScore range and structural sanity. |
-| `judge.ts` | paid | LM-judge (gpt-4o-mini) grounded in the original resume text AND the documented honest gap, scoring truthfulness, ATS alignment, clarity, completeness. |
+| `judge.ts` | paid | LM-judge (gpt-6-luna) grounded in the original resume text AND the documented honest gap, scoring truthfulness, ATS alignment, clarity, completeness. |
 | `generate.ts` | paid | Calls the **exact** production pipeline (`runOptimizePipeline`) — no mocking, no duplicated logic. |
 | `checks.test.ts` | free, in CI | Proves the fabrication detector actually catches fabrication (fabricated employer/institution/certification fixtures) and that an honest resume passes clean. |
 | `optimize-eval.live.test.ts` | paid, gated | The real eval: generate → check → judge across the golden set. `@jest-environment node` (real network; the default jsdom env only matters for browser-ish tests). Skipped unless `RUN_LIVE_EVAL=1`. |
@@ -46,6 +46,7 @@ truthfulness verdict, recommendations and score each time? Plan and status:
 | `call-ledger.ts` | none | Records every model call at the HTTP layer (requested and returned model, tokens, latency, retries, cost). Caps transport retries at one, enforces a hard cost cap, and blocks any non-model host, which is how a run proves it made no analytics or database writes. |
 | `repeat.ts` | none | Plans the runs, executes them with cost-cap and repeated-failure stops, accounts for every planned run, and builds the stability report (verdict flips, score ranges, changed recommendation ids, evidence coverage, unsupported statements, regressions against a baseline, cost and time). |
 | `calibration.ts` | none | 10 labelled outputs, 7 with a deliberate fabrication. Agent-labelled, founder review pending. |
+| `planted.ts`, `planted.test.ts` | free, in CI | 6 planted failures (invented seniority, tool, metric; English and Hebrew) fed to the real `runOptimizePipeline` as the model's answer, OpenAI and the scorer mocked. The raw output must fail the grounding checks and what ships must pass them, so removing `enforceSeniorityTruth`, `enforceJobAdTruth` or `stripFabricatedMetrics` from the pipeline fails its two cases. Added 2026-10-16. |
 | `estimate.ts` | free | Cost estimate from the real prompts and the verified prices. |
 | `optimize-eval.repeat.live.test.ts` | paid, gated | The repeat runner. Skipped unless `RUN_REPEAT_EVAL=1` and a positive `EVAL_COST_CAP_USD`. |
 
@@ -70,6 +71,15 @@ per-case resumes, check results, and judge verdicts. The repeat eval writes
 Optional: `EVAL_REPEATS` (default 3), `EVAL_CALIBRATE=0` to skip judge calibration,
 `EVAL_BASELINE=<path to an earlier report.json>` for regression findings, and
 `EVAL_ENV_FILE=<path>` when running from a worktree without its own `.env.local`.
+
+Model selection: the generator follows `OPENAI_MODEL_PLAN` (code default `gpt-6.2-sol`, see
+`src/lib/prompts/resume-optimizer.ts`). Both judges follow `EVAL_JUDGE_MODEL` (default `gpt-6-luna` since 2026-11-25;
+it was `gpt-4o-mini`, which OpenAI shuts down on 2027-01-14) and `EVAL_JUDGE_EFFORT` for reasoning judges
+(default `none`). Prices for cost figures are in `call-ledger.ts`.
+
+Changing a judge: run a repeat batch, then score the same outputs with the candidate judge:
+`RUN_REJUDGE=1 EVAL_REJUDGE_DIR=<output dir> EVAL_REJUDGE_MODEL=<model> npx jest evals/resume-optimizer/rejudge.live.test.ts --runInBand`.
+It prints agreement and calibration and writes `rejudge-<model>.json` next to the run.
 
 Every live mode blanks the PostHog keys before starting jest. Without that, a local
 run sends synthetic résumés to production analytics as `$ai_generation` events,

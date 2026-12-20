@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { localizedAlternates } from '@/lib/seo';
 import { Link } from '@/navigation';
 import { type Locale } from '@/locales';
 
@@ -13,6 +14,7 @@ export async function generateMetadata({ params }: TermsPageProps): Promise<Meta
   return {
     title: t('title'),
     description: t('description'),
+    alternates: localizedAlternates('/terms', locale),
   };
 }
 
@@ -83,6 +85,18 @@ export default async function TermsOfService({ params }: TermsPageProps) {
           {paymentItems.map((item) => (
             <li key={item}>{item}</li>
           ))}
+          <li>
+            {t('sections.pricing.payment.eula.text')}{' '}
+            <a
+              href={t('sections.pricing.payment.eula.href')}
+              className="text-blue-600 hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t('sections.pricing.payment.eula.linkLabel')}
+            </a>
+            .
+          </li>
         </ul>
 
         <h3 className="text-xl font-semibold mt-6 mb-3">{t('sections.pricing.refund.title')}</h3>

@@ -9,6 +9,7 @@ import {
   resolveJobDescriptionText,
 } from "@/lib/ats/job-data-resolver";
 import { isSupportedResumeFile } from "@/lib/utils/file-validation";
+import { extractHiringSentence } from "@/lib/ats/extractors/jd-extractor";
 import { convertResumeBuffer } from "@/lib/markitdown-client";
 import path from "path";
 import { logger } from "@/lib/agent/utils/logger";
@@ -16,7 +17,7 @@ import { createOptimizationReviewRun } from "@/lib/optimization-review/service";
 
 // Ensure Node.js runtime for Buffer and outbound fetch
 export const runtime = 'nodejs';
-// Allow up to 120 s: PDF parse + job scrape + gpt-4o optimization + ATS embedding calls
+// Allow up to 120 s: PDF parse + job scrape + resume optimization + ATS embedding calls
 export const maxDuration = 120;
 import { runOptimizePipeline } from "@/lib/ai-optimizer/optimize-pipeline";
 import { captureServerEvent } from "@/lib/posthog-server";
@@ -60,6 +61,8 @@ export async function POST(req: NextRequest) {
     const jobDescription = formData.get("jobDescription") as string;
     const jobDescriptionUrl = formData.get("jobDescriptionUrl") as string;
     const deferOptimization = formData.get("deferOptimization") === "true";
+    // Web review page only: hold job-post phrases as "Add only if true" items.
+    const confirmJobPhrases = formData.get("confirmJobPhrases") === "true";
 
     if (!resumeFile) {
       return NextResponse.json({ error: "Resume file is required." }, { status: 400 });
@@ -184,12 +187,19 @@ export async function POST(req: NextRequest) {
       parsed_data: extractedData,
     });
 
+    const hiringSentence = extractHiringSentence(jobDescriptionText);
+
     const jdInsert = supabase
       .from("job_descriptions")
       .insert({
         user_id: user.id,
-        title: extractedTitle || "Job Position",
-        company: extractedCompany || "Company Name",
+        // Pasted text never set extractedTitle/extractedCompany, so a title the
+        // parser DID find was discarded and the row read "Job Position" /
+        // "Company Name", which iOS showed as the preview header (2026-10-12).
+        // Labels only: scoring reads parsed_data, not these columns. The
+        // sentinels stay as the last resort because v1/applications backfills on them.
+        title: extractedTitle || extractedData?.job_title || hiringSentence.title || "Job Position",
+        company: extractedCompany || extractedData?.company_name || hiringSentence.company || "Company Name",
         raw_text: jobDescriptionText,
         clean_text: scoringJobText,
         parsed_data: extractedData,
@@ -240,6 +250,7 @@ export async function POST(req: NextRequest) {
     });
     const pipelineResult = await runOptimizePipeline(resumeMarkdown, scoringJobText, {
       jobExtractedJson: extractedData,
+      confirmJobPhrases,
       aiTrace: {
         distinctId: user.id,
         traceName: 'optimize',
@@ -251,7 +262,8 @@ export async function POST(req: NextRequest) {
     const optimizedResume = pipelineResult.optimizedResume;
 
     // See WP-45 S2 — count runs that failed to improve on the starting resume.
-    if (!pipelineResult.lift.meaningful) {
+    // An unmeasured run is not one.
+    if (!pipelineResult.lift.meaningful && !pipelineResult.lift.scoreUnavailable) {
       await captureServerEvent(user.id, 'optimization_no_lift', {
         ...pipelineResult.lift.analyticsProperties,
         platform: 'web',
@@ -269,6 +281,7 @@ export async function POST(req: NextRequest) {
       jobTitle: extractedTitle || jdData.title,
       jobExtractedJson: extractedData,
       optimizedResume,
+      heldPhrases: pipelineResult.heldPhrases,
     });
 
     // FR-021: Increment optimization counter for user (DISABLED FOR NOW)
@@ -292,7 +305,10 @@ export async function POST(req: NextRequest) {
       jobDescriptionId: jdData.id,
       reviewId,
       nextStep: "review",
-      matchScore: reviewRun.ats_preview_json?.after || pipelineResult.atsResult.ats_score_optimized || 0,
+      // Never the pre-guard score: when the corrected résumé was not measured, no score.
+      matchScore:
+        reviewRun.ats_preview_json?.after ||
+        (pipelineResult.lift.scoreUnavailable ? null : pipelineResult.atsResult.ats_score_optimized || 0),
       keyImprovements: optimizedResume.keyImprovements,
       missingKeywords: optimizedResume.missingKeywords,
     });

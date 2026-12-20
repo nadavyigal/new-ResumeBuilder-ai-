@@ -5,7 +5,8 @@ import { trackedChatCompletion } from '@/lib/posthog-ai';
 import type { RefineSectionRequest, RefineSectionResponse } from '@/types/refine';
 import { buildRefineSectionPrompt } from '@/lib/ai/prompt-builders/refineSectionPrompt';
 import { coerceModelJson, validateRefineSuggestion } from '@/lib/ai/validators/refineSection';
-import { consumeCredit } from '@/lib/credits';
+import { checkRateLimit, getRateLimitHeaders, RATE_LIMITS } from '@/lib/utils/rate-limit';
+import { TARGET_MODELS, adaptChatParams, selectModel } from '@/lib/model-tiers';
 
 // Lazy initialization to prevent build-time errors
 let openaiInstance: OpenAI | null = null;
@@ -31,28 +32,34 @@ export async function POST(request: NextRequest) {
 
     const temperature = 0.2;
 
-    const creditResult = await consumeCredit(user.id, 'refine_section');
-    if (!creditResult.ok) {
-      if (creditResult.status === 402) {
-        return NextResponse.json({ error: 'insufficient_credits' }, { status: 402 });
-      }
+    // Credits are export credits only (StoreKit spec section 11, step 3), so
+    // this route never spends one. This is the only cap on OpenAI spend here.
+    const rateResult = checkRateLimit(`refine-section:${user.id}`, RATE_LIMITS.ai);
+    if (!rateResult.allowed) {
+      const retryAfter = Math.max(1, Math.ceil((rateResult.resetTime - Date.now()) / 1000));
       return NextResponse.json(
-        { error: 'credit_consume_failed', details: creditResult.details },
-        { status: 500 }
+        { error: 'Rate limit exceeded. Please slow down and try again shortly.' },
+        {
+          status: 429,
+          headers: {
+            ...getRateLimitHeaders(rateResult),
+            'Retry-After': retryAfter.toString(),
+            'X-RateLimit-Limit': RATE_LIMITS.ai.maxRequests.toString(),
+          },
+        }
       );
     }
 
     const { system, user: userMsg } = buildRefineSectionPrompt({ req: body });
 
-    const completion = await trackedChatCompletion(getOpenAI(), {
-      model: 'gpt-4o-mini',
+    const completion = await trackedChatCompletion(getOpenAI(), adaptChatParams(selectModel('FAST', TARGET_MODELS.FAST), {
       temperature,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: userMsg },
       ],
-    }, {
+    }), {
       distinctId: user.id,
       traceName: 'refine-section',
       properties: {

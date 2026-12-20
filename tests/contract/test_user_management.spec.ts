@@ -11,13 +11,15 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describeLiveBackend } from '../helpers/live-gates';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-describe('Epic 5: User Management and Monetization - FR-020 to FR-024', () => {
+// Signs up real users in the Supabase project.
+describeLiveBackend('Epic 5: User Management and Monetization - FR-020 to FR-024', () => {
   let supabase: SupabaseClient<Database>;
   let testUserId: string;
   let testUserEmail: string;
@@ -262,91 +264,6 @@ describe('Epic 5: User Management and Monetization - FR-020 to FR-024', () => {
         .update({ plan_type: 'free', optimizations_used: 0 })
         .eq('user_id', testUserId);
     }, 30000);
-  });
-
-  describe('FR-023 & FR-024: Premium Subscription and Payment', () => {
-    it('should provide upgrade endpoint', async () => {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/upgrade`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({ plan: 'premium' }),
-      });
-
-      expect(response.status).toBeLessThan(500);
-      // Should return 503 (not configured) or 200 (dev mode) or 401 (auth issue)
-      expect([200, 401, 503]).toContain(response.status);
-    });
-
-    it('should validate plan type in upgrade request', async () => {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/upgrade`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({ plan: 'invalid-plan' }),
-      });
-
-      if (response.status === 401) {
-        return; // Skip if auth not working
-      }
-
-      expect(response.status).toBe(400);
-
-      const data = await response.json();
-      expect(data.error).toBeDefined();
-    });
-
-    it('should require authentication for upgrade endpoint', async () => {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/upgrade`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ plan: 'premium' }),
-      });
-
-      expect(response.status).toBe(401);
-    });
-
-    it('should handle development mode upgrade', async () => {
-      if (process.env.NODE_ENV !== 'development') {
-        console.log('Skipping dev-mode test in non-dev environment');
-        return;
-      }
-
-      const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/upgrade`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({ plan: 'premium' }),
-      });
-
-      if (response.status === 401) {
-        return;
-      }
-
-      const data = await response.json();
-
-      if (response.status === 200) {
-        expect(data.success).toBe(true);
-        expect(data.message).toContain('Development mode');
-
-        // Verify upgrade in database
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('plan_type')
-          .eq('user_id', testUserId)
-          .single();
-
-        expect(profile?.plan_type).toBe('premium');
-      }
-    });
   });
 
   describe('Profile Management', () => {

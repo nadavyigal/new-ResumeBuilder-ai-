@@ -9,7 +9,7 @@
 ResumeBuilder (AI Resume Optimizer)
 
 ## Product Vision
-Help job seekers optimize their resumes for specific job descriptions using AI, improving ATS pass rates and interview callback rates.
+Help job seekers fit their resume to a specific job: paste the job, see what is missing, fix it. Resumely makes no promise about ATS results or interviews (EXD-012); the Resumely Match Score is an estimate of fit, not any employer's score. (Corrected 2026-10-15, market-play plan G1a.)
 
 ## Target Users
 
@@ -19,20 +19,20 @@ Help job seekers optimize their resumes for specific job descriptions using AI, 
 | **Career Changer** | "Show me what skills I'm missing and how to position my experience for a new industry." |
 
 ## Core User Problems
-1. Generic resumes fail ATS filters before a human ever reads them
+1. Job seekers send the same resume to every job and cannot see what a specific posting asks for that their resume does not show
 2. Manual tailoring is time-consuming and requires copywriting skill most people don't have
 3. Job seekers don't know which keywords matter for a specific role
 
 ## Current Scope
 
 ### In Scope
-- Resume upload (PDF/DOCX parsing)
+- Resume upload (PDF; the free web check accepts PDF only)
 - Job description ingestion (text paste or URL)
 - AI-powered resume optimization against the JD
-- ATS keyword scoring
+- Resumely Match Score (keyword and formatting fit against the pasted job, an estimate)
 - Professional template rendering
 - PDF/DOCX export
-- Stripe freemium model (1 free optimization, paid for more)
+- No charge before the StoreKit gate: monetization is off (`MONETIZATION_ENABLED`, default off). Pricing is decided, not built (see Business Model)
 - Supabase auth (email/password)
 
 ### Out of Scope (Backlog)
@@ -43,9 +43,11 @@ Help job seekers optimize their resumes for specific job descriptions using AI, 
 - Bulk processing
 
 ## Business Model
-- Free tier: 1 optimization per registered user
-- Premium: unlimited optimizations + premium templates
-- Payment: Stripe (checkout + webhooks)
+Updated 2026-10-29: pricing v2, founder-approved plan `plans/resumely-pricing-v2.md` in ResumeBuilder-IOS-APP (v3). Supersedes the 2026-10-14 D1 shape ($3.99/1, $12.99/5, $19.99/10, no subscription).
+- Today: free. No paywall, no charge, no visible "Premium" before the StoreKit gate (EXD-009, EXD-029, EXD-018).
+- Decided shape (iOS only): the Match Score is free and unlimited for everyone; only PDF exports are paid. Every real account gets 3 free PDF exports once (`welcome_export_grant()`). Packs `resumely.exports.5.v2` ($3.99, 5 exports) and `resumely.exports.14` ($7.99, 14 exports); monthly subscription `resumely.pro.monthly` ($9.99, unlimited exports, fair use 40 per billing period, `subscription_export_cap()`). The v1 packs are retired from sale but a paid v1 transaction is still honored. Credits never expire.
+- Server side: `supabase/migrations/20261030094500_pricing_v2.sql` (welcome grant, subscriptions, fair use in `unlock_export`), `/api/v1/iap/verify` and `/api/v1/iap/notifications` handle the subscription, `/api/v1/credits` returns the plan state.
+- Built only when all four StoreKit gate conditions hold (plan, Track 2). The old Stripe route has been removed; no Stripe code remains in `src/` (checked 2026-11-11).
 
 ## Main Tech Stack
 
@@ -56,19 +58,18 @@ Help job seekers optimize their resumes for specific job descriptions using AI, 
 | Database + Auth | Supabase (PostgreSQL + RLS) |
 | AI | OpenAI (GPT-4o or GPT-4o-mini depending on cost/quality trade-off) |
 | Storage | Supabase Storage (resume files) |
-| Payments | Stripe |
+| Payments | None live. Planned: Apple in-app purchase (StoreKit), gated |
 | Deployment | Vercel |
 
 ## Repository Layout
 
 ```
-new-ResumeBuilder-ai-/       ← repo root
-├── resume-builder-ai/       ← Next.js app (run all commands from here)
-│   └── src/
-│       ├── app/             # App Router pages + API routes
-│       ├── components/      # React components
-│       ├── lib/             # Supabase clients, utils
-│       └── types/
+new-ResumeBuilder-ai-/       ← repo root, the Next.js app (run all commands from here)
+├── src/
+│   ├── app/                 # App Router pages + API routes
+│   ├── components/          # React components
+│   ├── lib/                 # Supabase clients, utils
+│   └── types/
 ├── docs/
 │   ├── agent-os/            # This file + future ADRs
 │   └── *.md                 # Deployment and rollout plans
@@ -81,8 +82,7 @@ new-ResumeBuilder-ai-/       ← repo root
 | Integration | Purpose | Notes |
 |-------------|---------|-------|
 | Supabase | Auth, DB, file storage | RLS on all tables |
-| OpenAI | Resume optimization, ATS scoring | Rate limit all routes |
-| Stripe | Payments, subscription gating | Webhook secret must match endpoint |
+| OpenAI | Resume optimization, Match Score | Rate limit all routes |
 | Vercel | Hosting | Connect to GitHub for auto-deploy |
 
 ## Known Risks
@@ -96,7 +96,7 @@ new-ResumeBuilder-ai-/       ← repo root
 - [OPEN QUESTION] Which OpenAI model to use in production: GPT-4o (quality) vs GPT-4o-mini (cost)
 - [OPEN QUESTION] LinkedIn import — timeline and API access approach
 - [OPEN QUESTION] Cover letter generation — separate product or same app
-- [OPEN QUESTION] Pricing: monthly vs per-optimization vs credit-based
+- Pricing: answered 2026-10-14 (D1), revised 2026-10-29 (pricing v2): see Business Model
 
 ---
 
@@ -114,6 +114,8 @@ new-ResumeBuilder-ai-/       ← repo root
 - Test RLS by querying as a regular user, not as the service role
 
 ### ADR-002: Freemium via Stripe (not usage-based billing)
+
+**Superseded 2026-10-14** by founder decision D1 (iOS credit packs, StoreKit, gated). Kept for history.
 
 **Decision:** Simple free/premium tier with Stripe Checkout. One free optimization per user enforced by checking `optimizations` table count in the API route before calling OpenAI.
 

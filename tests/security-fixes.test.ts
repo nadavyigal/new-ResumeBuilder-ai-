@@ -6,75 +6,86 @@
  * 2. Race condition in quota check
  * 3. Unsafe environment variable access
  * 4. RLS policies enabled
- * 5. Stripe webhook security
+ * 5. No Stripe code or copy ships (billing is Apple in-app purchase)
  */
 
-import { describe, it, expect, beforeAll } from '@jest/globals';
+import { describe, it, expect, beforeAll, afterEach, jest } from '@jest/globals';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, validateEnvironment } from '@/lib/env';
+import { describeLiveBackend } from './helpers/live-gates';
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
+
+const VALID_ENV = {
+  NEXT_PUBLIC_SUPABASE_URL: 'https://abcdefghijklmnop.supabase.co',
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-key-0123456789abcdef',
+  SUPABASE_SERVICE_ROLE_KEY: 'service-role-0123456789abcdef',
+  OPENAI_API_KEY: 'sk-test-0123456789abcdefghij',
+};
+
+type MutableEnv = Record<string, string | undefined>;
+
+/** Load a fresh copy of src/lib/env.ts (it caches its result) under the given env. */
+function loadGetEnv(overrides: MutableEnv): () => unknown {
+  const env = process.env as MutableEnv;
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined) delete env[key];
+    else env[key] = value;
+  }
+  let getEnv: (() => unknown) | undefined;
+  jest.isolateModules(() => {
+    getEnv = (require('@/lib/env') as { getEnv: () => unknown }).getEnv;
+  });
+  return getEnv!;
+}
 
 describe('Security Fixes Verification', () => {
 
   // ==================== TEST 1: ENVIRONMENT VALIDATION ====================
+  // src/lib/env.ts exposes getEnv(); the validateEnvironment/getRequiredEnv API
+  // these tests used to import was deleted with the duplicate src tree (c59ea78).
 
   describe('1. Environment Variable Validation', () => {
-    it('should validate all required environment variables are set', () => {
-      // In test environment without .env.local, this is expected to throw
-      // The test verifies that the validation function exists and works
-      const hasEnvVars = Boolean(
-        process.env.NEXT_PUBLIC_SUPABASE_URL &&
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
-        process.env.SUPABASE_SERVICE_ROLE_KEY &&
-        process.env.OPENAI_API_KEY
-      );
+    const snapshot = { ...process.env };
 
-      if (hasEnvVars) {
-        expect(() => validateEnvironment()).not.toThrow();
-      } else {
-        // In test mode without env vars, expect validation to throw
-        expect(() => validateEnvironment()).toThrow(/Environment validation failed/);
+    afterEach(() => {
+      const env = process.env as MutableEnv;
+      for (const key of Object.keys(env)) {
+        if (!(key in snapshot)) delete env[key];
       }
+      Object.assign(env, snapshot);
     });
 
-    it('should have SUPABASE_URL defined or be in test mode', () => {
-      if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
-        expect(SUPABASE_URL).toBeDefined();
-        expect(SUPABASE_URL).toContain('supabase.co');
-      } else {
-        // In test mode, env vars may not be set (properly protected)
-        expect(SUPABASE_URL).toBe('');
-      }
+    it('accepts a complete, well-formed environment', () => {
+      const getEnv = loadGetEnv({ ...VALID_ENV, NODE_ENV: 'test' });
+      expect(() => getEnv()).not.toThrow();
     });
 
-    it('should have SUPABASE_ANON_KEY defined or be in test mode', () => {
-      if (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-        expect(SUPABASE_ANON_KEY).toBeDefined();
-        expect(SUPABASE_ANON_KEY.length).toBeGreaterThan(0);
-      } else {
-        // In test mode, env vars may not be set (properly protected)
-        expect(SUPABASE_ANON_KEY).toBe('');
-      }
+    it('names the missing variable when NEXT_PUBLIC_SUPABASE_URL is absent', () => {
+      const getEnv = loadGetEnv({ ...VALID_ENV, NODE_ENV: 'test', NEXT_PUBLIC_SUPABASE_URL: undefined });
+      expect(() => getEnv()).toThrow(/Invalid environment variables[\s\S]*NEXT_PUBLIC_SUPABASE_URL/);
     });
 
-    it('should provide clear error messages for missing env vars', () => {
-      const originalEnv = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    it('rejects a Supabase URL that is not https', () => {
+      const getEnv = loadGetEnv({
+        ...VALID_ENV,
+        NODE_ENV: 'test',
+        NEXT_PUBLIC_SUPABASE_URL: 'http://abcdefghijklmnop.supabase.co',
+      });
+      expect(() => getEnv()).toThrow(/must start with "https:\/\/"/);
+    });
 
-      expect(() => {
-        // Re-import to test with missing var
-        const { getRequiredEnv } = require('@/lib/env');
-        getRequiredEnv('NEXT_PUBLIC_SUPABASE_URL');
-      }).toThrow(/Missing required environment variable/);
-
-      // Restore
-      process.env.NEXT_PUBLIC_SUPABASE_URL = originalEnv;
+    it('requires server secrets in production', () => {
+      const getEnv = loadGetEnv({ ...VALID_ENV, NODE_ENV: 'production', OPENAI_API_KEY: undefined });
+      expect(() => getEnv()).toThrow(/OPENAI_API_KEY/);
     });
   });
 
   // ==================== TEST 2: RLS POLICIES ====================
 
-  describe('2. Row Level Security (RLS) Policies', () => {
+  // Hits the real Supabase project; the assertions are smoke checks, not an RLS audit.
+  describeLiveBackend('2. Row Level Security (RLS) Policies', () => {
     let supabase: SupabaseClient<Database>;
 
     beforeAll(() => {
@@ -135,22 +146,22 @@ describe('Security Fixes Verification', () => {
 
   // ==================== TEST 3: ATOMIC QUOTA INCREMENT ====================
 
-  describe('3. Atomic Quota Increment Function', () => {
+  describeLiveBackend('3. Atomic Quota Increment Function', () => {
     let supabase: SupabaseClient<Database>;
 
     beforeAll(() => {
       supabase = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY);
     });
 
-    it('should have increment_optimizations_used function defined', async () => {
-      // Query to check if function exists
+    it('should deny increment_optimizations_used to the anon key', async () => {
+      // SECURITY DEFINER and trusts user_id_param, so only service_role may
+      // call it (20261022120000_harden_security_definer_grants.sql).
       const { error } = await supabase.rpc('increment_optimizations_used', {
-        user_id_param: '00000000-0000-0000-0000-000000000000', // Invalid UUID for test
+        user_id_param: '00000000-0000-0000-0000-000000000000',
         max_allowed: 1
       });
 
-      // Should not error on function not found (might error on invalid user)
-      expect(error?.message).not.toContain('function');
+      expect(error?.message).toContain('permission denied');
     });
 
     // Note: Full race condition testing requires integration tests with concurrent requests
@@ -186,27 +197,35 @@ describe('Security Fixes Verification', () => {
     });
   });
 
-  // ==================== TEST 5: STRIPE WEBHOOK SECURITY ====================
+  // ==================== TEST 5: NO STRIPE IN SHIPPED CODE ====================
+  // Resumely bills through Apple in-app purchase. The old Stripe checkout route
+  // (/api/upgrade), its modal and the "Secure checkout via Stripe" copy were
+  // removed on 2026-11-05. Web checkout, when it opens, goes through Paddle.
+  // This fails if Stripe code or user-facing Stripe copy comes back into src.
 
-  describe('5. Stripe Webhook Security', () => {
-    it('should verify webhook route includes signature verification', async () => {
+  describe('5. No Stripe in shipped code', () => {
+    it('has no Stripe checkout route, API calls, env keys or copy under src', () => {
       const fs = require('fs');
       const path = require('path');
 
-      const webhookRoutePath = path.join(
-        process.cwd(),
-        'src/app/api/stripe/webhook/route.ts'
-      );
+      const srcRoot = path.join(process.cwd(), 'src');
+      const offenders: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            walk(full);
+          } else if (/\.(ts|tsx|js|jsx|json)$/.test(entry.name)) {
+            if (/stripe/i.test(fs.readFileSync(full, 'utf-8'))) {
+              offenders.push(path.relative(process.cwd(), full));
+            }
+          }
+        }
+      };
+      walk(srcRoot);
 
-      const routeContent = fs.readFileSync(webhookRoutePath, 'utf-8');
-
-      // Verify security checks are present
-      expect(routeContent).toContain('stripe-signature');
-      expect(routeContent).toContain('constructEvent');
-      expect(routeContent).toContain('STRIPE_WEBHOOK_SECRET');
-
-      // Verify it doesn't return 501 (Not Implemented)
-      expect(routeContent).not.toContain('501');
+      expect(fs.existsSync(path.join(srcRoot, 'app/api/upgrade/route.ts'))).toBe(false);
+      expect(offenders).toEqual([]);
     });
   });
 });
@@ -241,11 +260,6 @@ describe('Integration Test Scenarios', () => {
          - Remove OPENAI_API_KEY from .env.local
          - Restart server
          - Expected: Clear error message about missing variable
-
-      5. STRIPE WEBHOOK TEST:
-         - Use Stripe CLI: stripe listen --forward-to localhost:3000/api/stripe/webhook
-         - Trigger test event: stripe trigger checkout.session.completed
-         - Expected: Webhook processes successfully, user upgraded to premium
 
       ================================================================
     `);

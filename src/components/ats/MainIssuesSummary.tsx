@@ -184,7 +184,10 @@ function sumEstimatedGain(items: IssueItem[], category: MainIssueKey): number | 
   const total = items
     .filter((item) => normalizeCategory(item.category) === category)
     .reduce((sum, item) => sum + (typeof item.estimated_gain === 'number' ? item.estimated_gain : 0), 0);
-  return total > 0 ? total : null;
+  // Gains are fractional (1.1 + 0.8), and summing them in floating point printed
+  // "+1.9000000000000001" on the free check. One decimal is all the precision they carry.
+  const rounded = Math.round(total * 10) / 10;
+  return rounded > 0 ? rounded : null;
 }
 
 export function MainIssuesSummary({
@@ -256,7 +259,8 @@ export function MainIssuesSummary({
           const skill2 = keywordSource[1] || fallbackSkill2;
           const skill3 = keywordSource[2] || fallbackSkill3;
           const title = roleContext.title || exampleTerm;
-          const metric = keywordSource[0] || exampleTerm;
+          // A missing skill is not a metric: "Improved appstock by [X%]" (2026-10-15).
+          const metric = t('categories.metrics.fallbackTerm');
 
           const example1 = t(`categories.${category}.examples.example1`, {
             term: exampleTerm,

@@ -6,6 +6,9 @@
 
 import type { JobExtraction } from '../types';
 import { extractKeywords } from '../utils/text-utils';
+import { detectCompanyNames, extractHiringSentence, removeCompanyTerms } from './company-names';
+
+export { extractHiringSentence };
 
 /**
  * Extract structured data from job description text
@@ -39,6 +42,12 @@ export function extractJobData(jobText: string, existingExtraction?: Partial<Job
       .filter((keyword) => !genericFallbackTerms.has(keyword.toLowerCase()))
       .slice(0, 12);
   }
+
+  // The ad names its employer throughout, and the extractors above read that
+  // name as a skill ("Appstock", "Represent Appstock").
+  const companies = detectCompanyNames(jobText, [extraction.company]);
+  extraction.must_have = removeCompanyTerms(extraction.must_have, companies, jobText);
+  extraction.nice_to_have = removeCompanyTerms(extraction.nice_to_have, companies, jobText);
 
   return extraction;
 }
