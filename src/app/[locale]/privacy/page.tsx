@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { localizedAlternates } from '@/lib/seo';
 import { type Locale } from '@/locales';
 
 interface PrivacyPageProps {
@@ -12,6 +13,7 @@ export async function generateMetadata({ params }: PrivacyPageProps): Promise<Me
   return {
     title: t('title'),
     description: t('description'),
+    alternates: localizedAlternates('/privacy', locale),
   };
 }
 

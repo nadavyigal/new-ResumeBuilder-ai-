@@ -17,7 +17,7 @@ Agent SDK Feature Flags (safe rollout):
 
 - `AGENT_SDK_ENABLED` — when `true`, the `/api/agent/run` endpoint returns `AgentResult` directly.
 - `AGENT_SDK_SHADOW` — when `true` and `AGENT_SDK_ENABLED` is `false`, the route returns legacy response and runs the agent in the background (metrics logged).
-- `AGENT_SDK_MODEL` — model to use for classification/planning (default `gpt-4o-mini`).
+- `AGENT_SDK_MODEL` — model to use for classification/planning (default `gpt-6-luna`).
 
 Defaults are provided in `.env.example`.
 

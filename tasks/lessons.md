@@ -1,5 +1,59 @@
 # Lessons Learned — ResumeBuilder
 
+## A secret-scanning hook only catches the shapes it lists (2026-11-11)
+
+**Symptom:** a Supabase personal access token sat in `mcp.json` in this public repo for 13 months, and a production `service_role` key sat in `full-verification.js` for 10.
+
+**Root cause:** both predate `.githooks/pre-commit`, whose pattern list had no `sbp_` shape, and the hook is only active after `git config core.hooksPath .githooks` in each clone.
+
+**Rule:** when a new provider's key format appears, add its pattern to the hook in the same PR. Never paste a key into a script "just to test"; read it from the environment. Deleting a leaked key from the tree does not revoke it: rotate first.
+
+## Hebrew copy: never put a Latin word, a colon and a number side by side (2026-11-05)
+
+**Symptom:** on `/he/terms`, "5 הורדות PDF: 3.99$" rendered with the colon and the price in the wrong order, and a plain-text URL broke at its hyphen into two pieces read in the wrong order.
+
+**Root cause:** the Unicode bidi algorithm groups "PDF: 3.99$" into one left-to-right run inside a right-to-left line, so the neutral colon lands on the wrong side.
+
+**Rule:** in Hebrew strings, put a Hebrew word between Latin text and a number ("חבילה של 5 הורדות PDF ב-3.99$"), and render long URLs as links with a Hebrew label, never as text. Check every Hebrew string with numbers or Latin words in a browser, not only in the JSON.
+
+## Funnel overrides decide what /he shows (2026-10-31)
+
+**Symptom:** a Hebrew copy fix in `src/messages/he.json` alone would change nothing on `/he`.
+
+**Root cause:** `src/i18n.ts` merges `src/messages-overrides/funnel/<locale>.json` last, and that file repeats most of `landing.*`. `HeroSection` and its `landing.hero.*` strings are also dead: the home hero is `FreeATSChecker`.
+
+**Rule:** for landing copy, change both files and read the result in a browser. `tests/contracts/he-landing-copy.test.ts` pins the audited lines in both.
+
+## A still-valid signed Apple payload can be replayed after a refund (2026-10-29)
+
+**Symptom:** Codex P1 on #204. After a REFUND notification revoked a subscription, sending the original, pre-refund signed transaction to `/api/v1/iap/verify` cleared `revoked_at` and switched the plan back on. Same class as the consumable "refund before grant" hole fixed on #197.
+
+**Root cause:** Apple's signature proves a payload is genuine, not that it is current. A JWS signed before the refund stays valid forever and carries no `revocationDate`. The upsert treated "same transaction, no revocation" as the newer truth.
+
+**Fix:** `upsert_subscription` (`20261030094500_pricing_v2.sql`) leaves `revoked_at` unchanged for the transaction the row already holds when its expiry is not later; only a later-expiry renewal overwrites it from its payload. Refunds, revokes and `REFUND_REVERSED` go through `set_subscription_revocation`, ordered by the notification's `signedDate` (`revocation_signed_at`). Renewal info is ordered by its `signedDate` (`renewal_signed_at`), so a late older notification answers `stale`.
+
+**Rule:** for every Apple-signed input, decide which field orders it (expiry for transactions, `signedDate` for renewal info) and never let an equal-or-older payload undo a stricter state (revoked, refunded, auto-renew off). Test it by replaying the old payload after the newer one.
+
+## `REVOKE ... FROM PUBLIC` does not lock a Supabase function (2026-10-22)
+
+**Symptom:** the local database test for PR #195 replayed the production baseline and found `anon` could execute `consume_credit` and `grant_apple_credits`. Both are SECURITY DEFINER and trust `p_user_id`, so any client could have granted itself Apple credits.
+
+**Root cause:** Supabase sets default privileges that grant every new `public` function to `anon` and `authenticated` directly. The baseline only says `REVOKE ALL ... FROM PUBLIC`, which removes the PUBLIC grant and leaves the two role grants. The R1 migration `20260922000000_revoke_client_definer_exec.sql` revoked those grants in production, but the baseline dump that replaced the history keeps only `FROM PUBLIC`, so every fresh replay (Supabase branch, local, staging) reopens the hole. The same replay leaves 12 other baseline SECURITY DEFINER functions callable by `anon` (for example `increment_rate_limit`, `cleanup_old_files`); that is a separate follow-up migration.
+
+**Fix:** `supabase/migrations/20261021120000_export_credits.sql` revokes from `public, anon, authenticated` and grants `service_role` only, for every credit-writing function. `scripts/tests/export-credits-local-db.mjs` checks the ACL and makes real `anon` and `authenticated` calls that must fail with 42501.
+
+**Rule:** every SECURITY DEFINER function gets `revoke all on function ... from public, anon, authenticated;` then an explicit grant, in the same migration that creates it. Test it by calling it as `anon` and `authenticated`, not by reading the dump.
+
+## A new Supabase function is callable by every client unless you revoke it (2026-10-22)
+
+**Symptom:** A SECURITY DEFINER function written for the server only was callable through `/rpc` by `anon` and `authenticated` on a fresh replay, so any client could run it and bypass RLS.
+
+**Cause:** Postgres grants EXECUTE on every new function to PUBLIC, and the baseline's default privileges also grant new `public` functions to `anon` and `authenticated`. `revoke ... from public` alone leaves the role grants.
+
+**Fix:** `20261022120000_harden_security_definer_grants.sql` revokes both defaults for functions postgres creates. From that migration on, a function created by role postgres (what migrations and the SQL editor use) has no client EXECUTE, in any schema.
+
+**Rule:** A new function a client must call (a browser or app `rpc()`, a helper used inside an RLS policy, or a function from a later `create extension`) needs an explicit `grant execute ... to authenticated`. A server-only function needs nothing. Prove grants with real roles (`set local role anon`), not by reading the migration.
+
 ## The hiring company's name is not a skill (2026-10-15)
 
 **Symptom:** on a real optimization for "Business Development Manager - Ad tech at Appstock", the dashboard Quick fixes banner said "Skills/Tools: appstock" and "Improved appstock by [X%] by [action]" (Hebrew too: "שיפרתי appstock ב-[X%]").
@@ -283,3 +337,31 @@ Always wrap the call in try/catch returning a JSON 400 so a bad PDF can never su
 **Never let a scrape silently produce a score.** Added `isThinExtraction` + `ThinJobExtractionError` thrown centrally in `extractJob`; `/api/upload-resume` now prefers pasted text and otherwise returns `422 JOB_URL_UNREADABLE`. Optimizing against an empty JD is worse than telling the user to paste it.
 
 **Reproduction caveat:** a real authwall only reproduces from a datacenter IP. Local curl/dev gets full content. Verify on a Vercel preview via the `?token=`-gated `/api/debug/scrape-check` route, not locally.
+
+## 2026-11-02 — DOM privacy selectors do not prove recorder-payload privacy
+
+A real local recording in posthog-js 1.310.1 exposed file-input filenames and a
+controlled textarea's value attribute despite `maskAllInputs: true`. Text masking
+on the displayed filename/result was insufficient. Block sensitive form controls
+from replay as well, and check full snapshots plus incremental events with
+fictional sentinels and a public positive control. Keep local payload evidence
+separate from hosted recording and production-configuration verification.
+
+## 2026-11-12 — The optimizer writes "Not specified" into fields it lacks
+
+**Symptom:** a tester's exported PDF showed "Not specified" in the header, beside every company and beside her university. Her original used icons for contact details and logos for employers, so the parser had nothing to give those fields. Production: 4 of 59 optimizations in 60 days carried "Not specified", "N/A" or "Not provided" at `experience[].location`, `education[].graduationDate/location/institution`, `experience[].startDate/endDate` and `contact.phone/location`. Parsed `resumes.canonical_data` had none: the optimize step adds them.
+**Cause:** both prompt schemas ask for every field as `"string"` with no rule for missing values, and `firstNonEmptyString` accepted any non-empty text.
+**Fix:** `src/lib/resume/placeholder-values.ts` clears whole-value stand-ins at the optimizer parse (`ai-optimizer/index.ts`), in `normalizeOptimizedResume` (falls back to the original value first) and before the expert-workflow save. Both prompts now say "empty string, never a placeholder".
+**Rule:** a prompt rule is not enough on its own; scrub model stand-ins at every persistence boundary, the same as the `responsibilities` alias. Find them in production with a JSON walk over `optimizations.rewrite_data` before guessing which field.
+
+## `.gitignore` `AI/` silently ignores `src/lib/ai/` new files (2026-11-23)
+
+**Symptom:** a new `src/lib/ai/models.ts` passed tsc, Jest and lint locally, was imported by four files, and was never committed. The pushed branch did not build.
+**Root cause:** `.gitignore` line 56 is `AI/`. On macOS (case-insensitive, `core.ignorecase=true`) it matches `src/lib/ai/`. Files already tracked there are unaffected, so the folder looks normal.
+**Rule:** do not add new files under `src/lib/ai/`; or run `git check-ignore -v <new file>` before committing. Verify a branch with a fresh clone + `tsc` when a new module is imported widely.
+
+## A free verb swap can claim sole ownership (2026-11-25)
+
+**Symptom:** on the gpt-6-luna Preview check, a Quick Win turned "Helped document release notes" into "Documented release notes".
+**Root cause:** the prompt said any action-verb swap is fine, and `inflatedClaims` checked added scope and authority, not dropped shared credit.
+**Rule:** a rewrite may swap one contribution word for another ("helped" -> "assisted"), never drop them all. Enforced in `dropsContribution` (`src/lib/ats/quick-wins/grounding.ts`), not only in the prompt.

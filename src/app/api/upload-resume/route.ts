@@ -17,7 +17,7 @@ import { createOptimizationReviewRun } from "@/lib/optimization-review/service";
 
 // Ensure Node.js runtime for Buffer and outbound fetch
 export const runtime = 'nodejs';
-// Allow up to 120 s: PDF parse + job scrape + gpt-4o optimization + ATS embedding calls
+// Allow up to 120 s: PDF parse + job scrape + resume optimization + ATS embedding calls
 export const maxDuration = 120;
 import { runOptimizePipeline } from "@/lib/ai-optimizer/optimize-pipeline";
 import { captureServerEvent } from "@/lib/posthog-server";
