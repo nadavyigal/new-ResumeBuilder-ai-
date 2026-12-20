@@ -1,3 +1,4 @@
+2026-12-20 — Added Jest checks for retired OpenAI model IDs in src and the PLAN, WRITER and FAST defaults without environment overrides.
 # 2026-12-19: scripts/check.sh and REVIEW.md (agent guardrails Wave 2)
 
 Current Phase: Agent guardrails Wave 2: one pre-done check command plus review rules in every product repo.
