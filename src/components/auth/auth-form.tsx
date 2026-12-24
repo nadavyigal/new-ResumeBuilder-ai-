@@ -20,12 +20,21 @@ interface AuthFormProps {
 
 const ATS_SESSION_STORAGE_KEY = "ats_session_id";
 
+/**
+ * `next` as a path on this site, or null. Resolved the way a browser would, since
+ * it drops tabs and newlines and reads a backslash as a slash: "/\t/host" and
+ * "/\\host" both leave the site.
+ */
 function getSafeRelativePath(value: string | null) {
-  // Browsers read a backslash as a slash, so "/\host" also leaves the site.
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
+  if (!value?.startsWith("/")) return null;
+  try {
+    const base = "https://this-site.invalid";
+    const url = new URL(value, base);
+    if (url.origin !== base || url.pathname.startsWith("//")) return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
     return null;
   }
-  return value;
 }
 
 async function convertPendingAtsSession(sessionId: string | null, accessToken?: string | null) {

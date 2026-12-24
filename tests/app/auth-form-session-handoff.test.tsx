@@ -182,7 +182,9 @@ describe('AuthForm anonymous ATS session handoff', () => {
     expect(push).toHaveBeenCalledWith('/dashboard');
   });
 
-  it.each(['https://evil.example', '//evil.example', '/\\\\evil.example'])('never leaves the site for next=%s', async (next) => {
+  it.each([
+    'https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example', '/\n/evil.example', '/.//evil.example',
+  ])('never leaves the site for next=%s', async (next) => {
     searchParams = new URLSearchParams({ next });
     await signIn();
     expect(push).toHaveBeenCalledWith('/dashboard');
