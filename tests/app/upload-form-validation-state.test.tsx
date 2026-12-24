@@ -16,9 +16,9 @@ const translations: Record<string, string> = {
   'landing.uploadForm.wordCount': '{count} words',
   'landing.uploadForm.urlHelper': 'Paste a public job post URL and we will fetch the description.',
   'landing.uploadForm.shortTextNudge': 'Short on text? Switch to "From URL" and paste the job link instead.',
-  'landing.uploadForm.linkedinWarning': 'LinkedIn blocks automated fetch. Paste the description text instead for an accurate score.',
+  'landing.uploadForm.linkedinWarning': 'LinkedIn blocks automatic reading. Paste the job description text instead.',
   'landing.uploadForm.checking': 'Running ATS check...',
-  'landing.uploadForm.submit': 'Get my Match Score',
+  'landing.uploadForm.submit': 'Check my fit',
   'landing.uploadForm.invalidUrl': 'Enter a valid job post URL.',
   'landing.uploadForm.checklist.resume': 'Add your resume',
   'landing.uploadForm.checklist.job': 'Add a job description — 100+ words or a job link',
@@ -169,7 +169,7 @@ describe('UploadForm validation state', () => {
       urlInput.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
-    expect(container.textContent).toContain('LinkedIn blocks automated fetch');
+    expect(container.textContent).toContain('LinkedIn blocks automatic reading');
 
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
@@ -178,6 +178,6 @@ describe('UploadForm validation state', () => {
       urlInput.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
-    expect(container.textContent).not.toContain('LinkedIn blocks automated fetch');
+    expect(container.textContent).not.toContain('LinkedIn blocks automatic reading');
   });
 });

@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     template: "%s | Resumely",
   },
   description:
-    "Paste a job posting, see your Resumely Match Score, tailor your resume, and export your application package from your phone.",
+    "Paste a job posting, get an estimated Resumely Match Score, tailor your resume, and export your application package from your phone.",
   keywords: [
     "resume optimizer",
     "ATS resume checker",
