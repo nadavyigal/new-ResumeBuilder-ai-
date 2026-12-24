@@ -180,7 +180,7 @@ export interface ExtractionQualityAssessment {
 
 /** Below this, there is not enough signal to claim a job-fit measurement. */
 export const MIN_CREDIBLE_REQUIREMENTS = 3;
-const MIN_USABLE_JOB_TEXT_WORDS = 50;
+export const MIN_USABLE_JOB_TEXT_WORDS = 50;
 const MAX_TOLERABLE_JUNK_RATIO = 0.5;
 
 export function assessExtractionQuality(input: {

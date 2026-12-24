@@ -226,7 +226,8 @@ export default function OptimizationReviewPage() {
     );
   }
 
-  if (error || !payload) {
+  // Only a failed load replaces the page. A failed save keeps it, with the choices.
+  if (!payload) {
     return (
       <div className="min-h-screen bg-muted/40 p-4 md:p-8">
         <div className="mx-auto max-w-3xl">
@@ -281,6 +282,12 @@ export default function OptimizationReviewPage() {
             </Button>
           </div>
         </div>
+
+        {error && (
+          <Card role="alert" className="border-red-200 bg-red-50">
+            <CardContent className="p-4 text-sm text-red-700">{error}</CardContent>
+          </Card>
+        )}
 
         <ReadinessOverview
           eyebrow={t("hero.eyebrow")}
@@ -392,11 +399,17 @@ export default function OptimizationReviewPage() {
           </div>
         </div>
 
-        {error && (
-          <Card className="border-red-200 bg-red-50">
-            <CardContent className="p-4 text-sm text-red-700">{error}</CardContent>
-          </Card>
-        )}
+        {/* The same action as at the top, where a reader ends up after the last change. */}
+        <div className="flex flex-col items-stretch gap-3 sm:items-end">
+          {error && <p className="text-sm text-red-700">{error}</p>}
+          <Button
+            data-testid="apply-review-bottom"
+            onClick={applySelection}
+            disabled={selectedSectionCount === 0 || submitting}
+          >
+            {submitting ? t("actions.applying") : t("actions.apply")}
+          </Button>
+        </div>
         </div>
       </div>
     </SectionSelectionProvider>

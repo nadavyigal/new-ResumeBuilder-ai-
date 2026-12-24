@@ -25,7 +25,7 @@ jest.mock('@/components/ui/CountUp', () => ({ CountUp: ({ end }: { end: number }
 jest.mock('@/components/landing/SocialShareButton', () => ({ SocialShareButton: () => null }));
 jest.mock('@/components/ats/QuickWinsSection', () => ({ QuickWinsSection: () => null }));
 
-function renderDisplay(root: Root, data: ATSCheckerResponse, onSignup = () => {}) {
+function renderDisplay(root: Root, data: ATSCheckerResponse, onSignup: (...args: any[]) => unknown = () => {}) {
   const { ATSScoreDisplay } = require('@/components/landing/ATSScoreDisplay');
   act(() => root.render(<ATSScoreDisplay data={data} onSignup={onSignup} />));
 }
@@ -88,6 +88,18 @@ describe('ATSScoreDisplay without an account wall', () => {
     expect(save).not.toBeNull();
     act(() => save!.click());
     expect(onSignup).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers tailoring as the main next step, before the issue list', () => {
+    const onSignup = jest.fn();
+    renderDisplay(root, data, onSignup);
+    const tailor = container.querySelector('[data-testid="tailor-cta"]') as HTMLElement;
+    const issues = container.querySelector('[data-testid="ats-issues-list"]') as HTMLElement;
+    expect(tailor.compareDocumentPosition(issues) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The account step is said before the tap, not discovered after it.
+    expect(container.textContent).toContain('landing.score.tailorDescription');
+    act(() => tailor.click());
+    expect(onSignup).toHaveBeenCalledWith('tailor');
   });
 
   it('still works for a response without moreIssues (older API)', () => {

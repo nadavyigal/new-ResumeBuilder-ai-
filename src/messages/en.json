@@ -84,7 +84,7 @@
       }
     },
     "score": {
-      "explainer": "Based on formatting + keyword match vs the job you paste. Not affiliated with any ATS vendor.",
+      "explainer": "Resumely's own estimate, based on formatting and keyword match with the job you paste. Not affiliated with any ATS vendor.",
       "fit": {
         "label": "Estimated fit",
         "note": "An estimate of your fit for this job, not a hiring guarantee.",
@@ -97,7 +97,9 @@
       "topIssues": "Top issues",
       "saveTitle": "Keep this check",
       "saveDescription": "Create a free account to save this result and tailor your resume to this job.",
-      "saveCta": "Save my check"
+      "saveCta": "Save my check",
+      "tailorCta": "Tailor my resume to this job",
+      "tailorDescription": "You'll create an account first. Your resume and this job come with you."
     },
     "issueCard": {
       "points": "+{points} pts",
@@ -1291,6 +1293,11 @@
         "certificationsTitle": "Certifications",
         "projectsTitle": "Projects",
         "technologies": "Tech"
+      },
+      "download": {
+        "preparing": "Preparing PDF...",
+        "errorTitle": "The PDF didn't download",
+        "errorDescription": "Your resume is saved. Try the download again in a moment."
       }
     },
     "history": {

@@ -21,7 +21,8 @@ interface AuthFormProps {
 const ATS_SESSION_STORAGE_KEY = "ats_session_id";
 
 function getSafeRelativePath(value: string | null) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+  // Browsers read a backslash as a slash, so "/\host" also leaves the site.
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
     return null;
   }
   return value;
@@ -73,6 +74,14 @@ export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClientComponentClient();
+
+  // Someone who picks the other form keeps the check they came with.
+  const handoffQuery = new URLSearchParams();
+  for (const key of ["session_id", "next"]) {
+    const value = searchParams.get(key);
+    if (value) handoffQuery.set(key, value);
+  }
+  const handoffSuffix = handoffQuery.size > 0 ? `?${handoffQuery.toString()}` : "";
 
   // Check for error/success messages in URL params
   useEffect(() => {
@@ -182,7 +191,10 @@ export function AuthForm({ mode }: AuthFormProps) {
           });
         }
 
-        router.push(ROUTES.dashboard);
+        // Only a check named in the URL. A stored one may belong to an earlier
+        // visitor on this browser, and signing in is not a request to import it.
+        await convertPendingAtsSession(searchParams.get("session_id"), data.session?.access_token);
+        router.push(getSafeRelativePath(searchParams.get("next")) ?? ROUTES.dashboard);
       }
     } catch (error: any) {
       setError(error.message);
@@ -298,13 +310,13 @@ export function AuthForm({ mode }: AuthFormProps) {
 
           <div className="text-center">
             {mode === "signup" ? (
-              <Link href={ROUTES.auth.signIn}>
+              <Link href={`${ROUTES.auth.signIn}${handoffSuffix}`}>
                 <Button variant="outline" className="w-full">
                   {t("switchButtons.signIn")}
                 </Button>
               </Link>
             ) : (
-              <Link href={ROUTES.auth.signUp}>
+              <Link href={`${ROUTES.auth.signUp}${handoffSuffix}`}>
                 <Button variant="outline" className="w-full">
                   {t("switchButtons.createAccount")}
                 </Button>

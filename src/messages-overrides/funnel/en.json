@@ -152,7 +152,7 @@
       "appStoreButton": "Get Resumely on the App Store"
     },
     "score": {
-      "explainer": "Based on formatting + keyword match vs the job you paste. Not affiliated with any ATS vendor.",
+      "explainer": "Resumely's own estimate, based on formatting and keyword match with the job you paste. Not affiliated with any ATS vendor.",
       "fit": {
         "label": "Estimated fit",
         "note": "An estimate of your fit for this job, not a hiring guarantee.",
@@ -231,7 +231,9 @@
             }
           }
         }
-      }
+      },
+      "tailorCta": "Tailor my resume to this job",
+      "tailorDescription": "You'll create an account first. Your resume and this job come with you."
     }
   },
   "auth": {

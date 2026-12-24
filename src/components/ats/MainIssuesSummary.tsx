@@ -225,7 +225,7 @@ export function MainIssuesSummary({
         </p>
       </div>
 
-      <div className={variant === 'compact' ? 'grid gap-2' : 'grid gap-3 md:grid-cols-3'}>
+      <div className={variant === 'compact' ? 'grid gap-2' : 'grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))]'}>
         {categories.map((category, index) => {
           const Icon = CATEGORY_ICON[category];
           const estimatedGain = sumEstimatedGain(items, category);

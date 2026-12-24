@@ -19,7 +19,12 @@ jest.mock('@/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
-jest.mock('@/lib/posthog', () => ({ __esModule: true, posthog: { capture: jest.fn() } }));
+const analyticsCalls: string[] = [];
+jest.mock('@/lib/posthog', () => ({
+  __esModule: true,
+  initPostHog: () => analyticsCalls.push('init'),
+  posthog: { capture: (event: string) => analyticsCalls.push(event) },
+}));
 jest.mock('@/components/landing/UploadForm', () => ({ UploadForm: () => null }));
 jest.mock('@/components/landing/AppStoreCta', () => ({ AppStoreCta: () => null }));
 
@@ -52,5 +57,13 @@ describe('FreeATSChecker slogan', () => {
 
   it('stays off the English page', () => {
     expect(render('en')).toBeNull();
+  });
+
+  // Child effects run before the provider that starts PostHog, so this event was
+  // dropped on nearly every visit (1 recorded for 63 visitors, 90 days to 2026-12-24).
+  it('starts analytics before recording the page view of the checker', () => {
+    analyticsCalls.length = 0;
+    render('en');
+    expect(analyticsCalls).toEqual(['init', 'ats_checker_view']);
   });
 });

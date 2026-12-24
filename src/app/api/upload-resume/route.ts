@@ -1,3 +1,4 @@
+import { MIN_USABLE_JOB_TEXT_WORDS } from "@/lib/ats/extraction-quality";
 import { NextRequest, NextResponse } from "next/server";
 import { createRouteHandlerClient } from "@/lib/supabase-server";
 import { extractJob, ThinJobExtractionError } from "@/lib/scraper/jobExtractor";
@@ -95,42 +96,37 @@ export async function POST(req: NextRequest) {
           err instanceof ThinJobExtractionError ||
           (err as { code?: string })?.code === "THIN_JOB_EXTRACTION";
 
-        if (isThin) {
-          // The URL was fetched but came back effectively empty (e.g. LinkedIn
-          // authwall). Prefer pasted text if the user provided it; otherwise
-          // hard-fail with an actionable message instead of scoring garbage.
-          if (jobDescription && jobDescription.trim()) {
-            jobDescriptionText = jobDescription;
-            extractedData = buildParsedDataFromPlainText(jobDescription, {
-              sourceUrl: jobDescriptionUrl,
-            });
-            sourceUrl = jobDescriptionUrl;
-          } else {
-            return NextResponse.json(
-              {
-                error:
-                  "We couldn't read that job link. Paste the job description text instead.",
-                code: "JOB_URL_UNREADABLE",
-                field: "jobDescription",
-                sourceUrl: jobDescriptionUrl,
-              },
-              { status: 422 }
-            );
-          }
-        } else {
-          // Transient/parse failure (network, timeout): fall back to the simple
-          // scraper, then to a URL-only stub so optimization can still proceed.
+        // A login wall was fetched but is effectively empty, so the simple scraper
+        // would only return the wall's words. Other failures (network, timeout)
+        // get one more try with it. Then pasted text, then an actionable error:
+        // never a stub, which used to be tailored against as if it were a job.
+        let fallbackText = "";
+        if (!isThin) {
           try {
-            const text = await scrapeJobDescription(jobDescriptionUrl);
-            jobDescriptionText = text;
-            extractedData = buildParsedDataFromPlainText(text, { sourceUrl: jobDescriptionUrl });
-            sourceUrl = jobDescriptionUrl;
+            const scraped = (await scrapeJobDescription(jobDescriptionUrl))?.trim() ?? "";
+            if (scraped.split(/\s+/).length >= MIN_USABLE_JOB_TEXT_WORDS) fallbackText = scraped;
           } catch {
-            jobDescriptionText = `Job Posting URL: ${jobDescriptionUrl}`;
-            extractedData = { fallback: true, source_url: jobDescriptionUrl };
-            sourceUrl = jobDescriptionUrl;
+            // Fall through to the pasted text.
           }
         }
+        fallbackText = fallbackText || jobDescription?.trim() || "";
+
+        if (!fallbackText) {
+          return NextResponse.json(
+            {
+              error:
+                "We couldn't read that job link. Paste the job description text instead.",
+              code: "JOB_URL_UNREADABLE",
+              field: "jobDescription",
+              sourceUrl: jobDescriptionUrl,
+            },
+            { status: 422 }
+          );
+        }
+
+        jobDescriptionText = fallbackText;
+        extractedData = buildParsedDataFromPlainText(fallbackText, { sourceUrl: jobDescriptionUrl });
+        sourceUrl = jobDescriptionUrl;
       }
     } else if (jobDescription) {
       jobDescriptionText = jobDescription;

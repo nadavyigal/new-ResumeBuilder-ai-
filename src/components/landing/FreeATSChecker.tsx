@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/navigation";
 import { Sparkles, ShieldCheck } from "@/lib/icons";
-import { posthog } from "@/lib/posthog";
+import { initPostHog, posthog } from "@/lib/posthog";
 import { UploadForm } from "@/components/landing/UploadForm";
 import { LoadingState } from "@/components/landing/LoadingState";
 import { ATSScoreDisplay } from "@/components/landing/ATSScoreDisplay";
@@ -91,6 +91,9 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
   }, []);
 
   useEffect(() => {
+    // Child effects run before the provider's, so PostHog may not be started yet
+    // and would drop this event. initPostHog does nothing when it already is.
+    initPostHog();
     posthog.capture("ats_checker_view");
   }, []);
 
@@ -206,13 +209,14 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
     }
   };
 
-  const handleSignup = () => {
+  const handleSignup = (source: "tailor" | "save") => {
     const activeSessionId = scoreData?.sessionId ?? sessionId;
 
     if (scoreData) {
       posthog.capture("ats_checker_signup_clicked", {
         score: scoreData.score.overall,
         sessionId: scoreData.sessionId,
+        source,
       });
     }
 

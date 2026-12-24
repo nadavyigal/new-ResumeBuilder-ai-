@@ -1,3 +1,12 @@
+# 2026-12-24: First-session fixes and the 2027-01-14 model shutdown guard
+
+Current Phase: First-session conversion: web visitors see a score, then none continue (10 saw one, 0 signed up, 90 days).
+Active Story: tailoring button on results, check survives sign-in, unreadable links not scored, save and download failures handled, retired model guard.
+Next Recommended Story: After deploy, read ats_checker_signup_clicked by source for two weeks; compare with zero.
+Blockers: founder checks OPENAI_MODEL_* and AGENT_SDK_MODEL in Vercel before 2027-01-14.
+Last Validation: 2026-12-24 lint 0 errors, tsc 0, Jest, build, and 6 of 6 browser tests passed; signed-in path not run live.
+Last Updated: 2026-12-24
+
 # 2026-12-19: scripts/check.sh and REVIEW.md (agent guardrails Wave 2)
 
 Current Phase: Agent guardrails Wave 2: one pre-done check command plus review rules in every product repo.

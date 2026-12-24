@@ -64,6 +64,7 @@ jest.mock('@/navigation', () => ({
 
 jest.mock('@/lib/posthog', () => ({
   __esModule: true,
+  initPostHog: jest.fn(),
   posthog: { capture: jest.fn() },
 }));
 

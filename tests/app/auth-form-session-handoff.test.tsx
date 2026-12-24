@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 
 const push = jest.fn();
 const signUp = jest.fn();
+const signInWithPassword = jest.fn();
 let searchParams = new URLSearchParams();
 
 const translations: Record<string, string> = {
@@ -69,7 +70,7 @@ jest.mock('@/lib/posthog', () => ({
 jest.mock('@/lib/supabase', () => ({
   __esModule: true,
   createClientComponentClient: () => ({
-    auth: { signUp },
+    auth: { signUp, signInWithPassword },
   }),
 }));
 
@@ -149,5 +150,49 @@ describe('AuthForm anonymous ATS session handoff', () => {
       body: JSON.stringify({ sessionId: 'session-1' }),
     });
     expect(push).toHaveBeenCalledWith('/dashboard');
+  });
+
+  async function signIn() {
+    (signInWithPassword as any).mockResolvedValue({
+      data: { user: { id: 'user-1', email: 'user@example.com' }, session: { access_token: 'token-1' } },
+      error: null,
+    });
+    const { AuthForm } = require('@/components/auth/auth-form');
+    await act(async () => root.render(<AuthForm mode="signin" />));
+    await act(async () => {
+      container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await flushReact();
+  }
+
+  it('carries the check into an existing account on sign-in', async () => {
+    searchParams = new URLSearchParams('session_id=session-1&next=/dashboard/resume');
+    await signIn();
+    expect(global.fetch).toHaveBeenCalledWith('/api/public/convert-session', expect.objectContaining({
+      body: JSON.stringify({ sessionId: 'session-1' }),
+    }));
+    expect(push).toHaveBeenCalledWith('/dashboard/resume');
+  });
+
+  it('does not convert a leftover stored check on an ordinary sign-in', async () => {
+    searchParams = new URLSearchParams();
+    window.localStorage.setItem('ats_session_id', 'old-session');
+    await signIn();
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it.each(['https://evil.example', '//evil.example', '/\\\\evil.example'])('never leaves the site for next=%s', async (next) => {
+    searchParams = new URLSearchParams({ next });
+    await signIn();
+    expect(push).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it.each(['signup', 'signin'])('keeps the check when switching away from %s', async (mode) => {
+    const { AuthForm } = require('@/components/auth/auth-form');
+    await act(async () => root.render(<AuthForm mode={mode} />));
+    const target = mode === 'signup' ? '/auth/signin' : '/auth/signup';
+    const href = container.querySelector(`a[href^="${target}"]`)?.getAttribute('href');
+    expect(href).toBe(`${target}?session_id=session-1&next=%2Fdashboard`);
   });
 });
