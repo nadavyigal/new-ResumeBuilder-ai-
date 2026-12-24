@@ -2,7 +2,7 @@
 
 Current Phase: First-session conversion: web visitors see a score, then none continue (10 saw one, 0 signed up, 90 days).
 Active Story: tailoring button on results, check survives sign-in, unreadable links not scored, save and download failures handled, retired model guard.
-Next Recommended Story: After deploy, read ats_checker_signup_clicked by source for two weeks; compare with zero.
+Next Recommended Story: Review branch claude/2026-12-24-homepage-copy. After deploy, read ats_checker_signup_clicked by source for two weeks; compare with zero.
 Blockers: founder checks OPENAI_MODEL_* and AGENT_SDK_MODEL in Vercel before 2027-01-14.
 Last Validation: 2026-12-24 lint 0 errors, tsc 0, Jest 1402 passed, build passed; signed-in path not run live.
 Last Updated: 2026-12-24
