@@ -2,17 +2,16 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "@/navigation";
 import { AlertTriangle } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 
 interface RateLimitMessageProps {
   resetAt: Date;
+  onSignup: () => void;
   onBackToChecker?: () => void;
 }
 
-export function RateLimitMessage({ resetAt, onBackToChecker }: RateLimitMessageProps) {
-  const router = useRouter();
+export function RateLimitMessage({ resetAt, onSignup, onBackToChecker }: RateLimitMessageProps) {
   const t = useTranslations("landing.rateLimit");
   const timeUntilReset = useMemo(() => {
     const diffMs = resetAt.getTime() - Date.now();
@@ -52,7 +51,7 @@ export function RateLimitMessage({ resetAt, onBackToChecker }: RateLimitMessageP
       <div className="space-y-2">
         <Button
           className="w-full bg-[hsl(142_76%_24%)] hover:bg-[hsl(142_76%_20%)] text-white"
-          onClick={() => router.push("/auth/signup")}
+          onClick={onSignup}
         >
           {t("cta")}
         </Button>

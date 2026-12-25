@@ -136,6 +136,12 @@ describe('GET /api/download/[id] export gate', () => {
     expect(generateDocxWithDesign).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['pdf', 'docx'] as const)('downloads a %s for a Hebrew name', async (format) => {
+    const { GET } = loadRoute({ optimization: { rewrite_data: { contact: { name: 'דנה לוי' } } } });
+    const response = await GET(buildRequest(format), params);
+    expect(response.status).toBe(200);
+  });
+
   it('gates a listed test account on iOS with the switch off (App Review, TestFlight)', async () => {
     process.env.EXPORT_CREDITS_USER_IDS = 'user-1';
     try {

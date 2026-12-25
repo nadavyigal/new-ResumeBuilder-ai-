@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/navigation";
 import { Sparkles, ShieldCheck } from "@/lib/icons";
-import { posthog } from "@/lib/posthog";
+import { initPostHog, posthog } from "@/lib/posthog";
 import { UploadForm } from "@/components/landing/UploadForm";
 import { LoadingState } from "@/components/landing/LoadingState";
 import { ATSScoreDisplay } from "@/components/landing/ATSScoreDisplay";
@@ -12,10 +12,11 @@ import { AppStoreCta } from "@/components/landing/AppStoreCta";
 import { RateLimitMessage } from "@/components/landing/RateLimitMessage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/components/providers/auth-provider";
+import { ATS_SESSION_STORAGE_KEY, convertAtsSession, savePendingAtsSession } from "@/lib/convert-ats-session";
 import { ROUTES } from "@/lib/constants";
 import type { SuggestionAction } from "@/lib/ats/types";
 
-const SESSION_KEY = "ats_session_id";
 
 type CheckerStep = "upload" | "processing" | "results" | "rate-limited";
 
@@ -75,22 +76,28 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [rateLimitResetAt, setRateLimitResetAt] = useState<Date | null>(null);
   const router = useRouter();
+  const { user } = useAuth();
+  const carryingRef = useRef(false);
+  const [carrying, setCarrying] = useState(false);
   const t = useTranslations("landing.atsChecker");
   const locale = useLocale();
 
   useEffect(() => {
-    const stored = localStorage.getItem(SESSION_KEY);
+    const stored = localStorage.getItem(ATS_SESSION_STORAGE_KEY);
     if (stored) {
       setSessionId(stored);
       return;
     }
 
     const freshId = crypto.randomUUID();
-    localStorage.setItem(SESSION_KEY, freshId);
+    localStorage.setItem(ATS_SESSION_STORAGE_KEY, freshId);
     setSessionId(freshId);
   }, []);
 
   useEffect(() => {
+    // Child effects run before the provider's, so PostHog may not be started yet
+    // and would drop this event. initPostHog does nothing when it already is.
+    initPostHog();
     posthog.capture("ats_checker_view");
   }, []);
 
@@ -144,7 +151,7 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
     const activeSessionId = sessionId ?? crypto.randomUUID();
     if (!sessionId) {
       setSessionId(activeSessionId);
-      localStorage.setItem(SESSION_KEY, activeSessionId);
+      localStorage.setItem(ATS_SESSION_STORAGE_KEY, activeSessionId);
     }
 
     let normalizedUrl = jobDescriptionUrl.trim();
@@ -189,7 +196,11 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
       }
 
       if (!response.ok) {
-        setErrorMessage(payload?.error || t("errors.generic"));
+        setErrorMessage(
+          payload?.code === "JOB_URL_UNREADABLE"
+            ? t("errors.jobUrlUnreadable")
+            : payload?.error || t("errors.generic")
+        );
         setStep("upload");
         return;
       }
@@ -197,7 +208,7 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
       const data = payload as ATSCheckerResponse;
       setScoreData(data);
       setSessionId(data.sessionId);
-      localStorage.setItem(SESSION_KEY, data.sessionId);
+      localStorage.setItem(ATS_SESSION_STORAGE_KEY, data.sessionId);
       setStep("results");
     } catch (error) {
       console.error("ATS check failed:", error);
@@ -206,24 +217,40 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
     }
   };
 
-  const handleSignup = () => {
-    const activeSessionId = scoreData?.sessionId ?? sessionId;
+  const authQuery = (activeSessionId: string | null) => {
+    const params = new URLSearchParams({ next: ROUTES.dashboard });
+    if (activeSessionId) params.set("session_id", activeSessionId);
+    return params.toString();
+  };
+
+  const signInHref = scoreData ? `/auth/signin?${authQuery(scoreData.sessionId)}` : "/auth/signin";
+
+  const handleSignup = async (source: "tailor" | "save" | "rate_limit") => {
+    // Only a check seen on this visit: the stored id may be an earlier visitor's.
+    const activeSessionId = scoreData?.sessionId ?? null;
+
+    // The sign-up page sends a signed-in user straight to the dashboard, without
+    // the check. Carry it over here instead.
+    if (user && activeSessionId) {
+      if (carryingRef.current) return;
+      carryingRef.current = true;
+      setCarrying(true);
+      if ((await convertAtsSession(activeSessionId)) === "failed") {
+        savePendingAtsSession(user.id, activeSessionId);
+      }
+      router.push(ROUTES.dashboard);
+      return;
+    }
 
     if (scoreData) {
       posthog.capture("ats_checker_signup_clicked", {
         score: scoreData.score.overall,
         sessionId: scoreData.sessionId,
+        source,
       });
     }
 
-    const signupParams = new URLSearchParams({
-      next: ROUTES.dashboard,
-    });
-    if (activeSessionId) {
-      signupParams.set("session_id", activeSessionId);
-    }
-
-    router.push(`/auth/signup?${signupParams.toString()}`);
+    router.push(`/auth/signup?${authQuery(activeSessionId)}`);
   };
 
   const handleBackToChecker = () => {
@@ -341,7 +368,7 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
                 <p className="text-sm text-foreground/60">
                   {t("existingAccount")}{" "}
                   <Link
-                    href="/auth/signin"
+                    href={signInHref}
                     className="text-mobile-cta hover:underline font-semibold"
                   >
                     {t("loginLink")}
@@ -365,17 +392,23 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
                     />
                   </div>
                   {step === "rate-limited" && rateLimitResetAt && (
-                    <RateLimitMessage resetAt={rateLimitResetAt} onBackToChecker={handleBackToChecker} />
+                    <RateLimitMessage
+                      resetAt={rateLimitResetAt}
+                      onSignup={() => handleSignup("rate_limit")}
+                      onBackToChecker={handleBackToChecker}
+                    />
                   )}
                 </div>
               )}
               {step === "results" && scoreData && (
-                <ATSScoreDisplay
-                  data={scoreData}
-                  onSignup={handleSignup}
-                  onCheckAnother={handleBackToChecker}
-                  checksRemainingLabel={checksRemainingLabel}
-                />
+                <div aria-busy={carrying} className={carrying ? "pointer-events-none opacity-60" : undefined}>
+                  <ATSScoreDisplay
+                    data={scoreData}
+                    onSignup={handleSignup}
+                    onCheckAnother={handleBackToChecker}
+                    checksRemainingLabel={checksRemainingLabel}
+                  />
+                </div>
               )}
             </div>
           </div>
@@ -384,7 +417,7 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
             <p className="text-sm text-foreground/60">
               {t("existingAccount")}{" "}
               <Link
-                href="/auth/signin"
+                href={signInHref}
                 className="text-mobile-cta hover:underline font-semibold"
               >
                 {t("loginLink")}

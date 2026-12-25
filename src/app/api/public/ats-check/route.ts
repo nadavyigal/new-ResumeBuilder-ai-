@@ -9,7 +9,7 @@ import { checkRateLimit } from '@/lib/rate-limiting/check-rate-limit';
 import { getClientIP } from '@/lib/rate-limiting/get-client-ip';
 import { hashContent } from '@/lib/utils/hash-content';
 import { isPdfUpload } from '@/lib/utils/pdf-validation';
-import { scrapeJobDescription } from '@/lib/job-scraper';
+import { countWords, readJobTextFallback } from '@/lib/scraper/readable-job-text';
 import { extractJob } from '@/lib/scraper/jobExtractor';
 import type { ExtractedJobData } from '@/lib/scraper/jobExtractor';
 import { extractJobData } from '@/lib/ats/extractors/jd-extractor';
@@ -17,6 +17,7 @@ import {
   buildPublicAtsCheckResponse,
   type FitSource,
 } from '@/lib/ats/public-ats-check-response';
+import { MIN_USABLE_JOB_TEXT_WORDS } from '@/lib/ats/extraction-quality';
 import { PUBLIC_ATS_MIN_JOB_DESCRIPTION_WORDS } from '@/lib/ats/public-ats-check-constants';
 import { isUndefinedColumnError } from '@/lib/anonymous-carryover';
 import { buildJobDataFromExtractedJson } from '@/lib/ats/job-data-resolver';
@@ -48,6 +49,46 @@ export async function POST(request: NextRequest) {
     ? sessionHeader
     : crypto.randomUUID();
 
+  const formData = await request.formData();
+  const resumeFile = formData.get('resume');
+  const resumeIdRaw = formData.get('resumeId') ?? formData.get('resume_id');
+  const jobDescriptionRaw = formData.get('jobDescription');
+  const jobDescriptionUrlRaw = formData.get('jobDescriptionUrl');
+  const resumeId = typeof resumeIdRaw === 'string' ? resumeIdRaw.trim() : '';
+
+  let jobDescription = typeof jobDescriptionRaw === 'string' ? jobDescriptionRaw.trim() : '';
+  const jobDescriptionUrl = typeof jobDescriptionUrlRaw === 'string' ? jobDescriptionUrlRaw.trim() : '';
+  const hasUrlInput = Boolean(jobDescriptionUrl);
+
+  // Everything we can reject from the request alone is rejected before the rate
+  // limit, so a wrong file or a short paste does not use up a weekly check.
+  if (!jobDescription && !hasUrlInput) {
+    return NextResponse.json({ error: 'Job description is required.' }, { status: 400 });
+  }
+
+  if (!hasUrlInput && countWords(jobDescription) < PUBLIC_ATS_MIN_JOB_DESCRIPTION_WORDS) {
+    return NextResponse.json(
+      { error: `Please paste the full job description (at least ${PUBLIC_ATS_MIN_JOB_DESCRIPTION_WORDS} words).` },
+      { status: 400 }
+    );
+  }
+
+  let resumeBuffer: Buffer | null = null;
+  if (!resumeId) {
+    if (!(resumeFile instanceof File)) {
+      return NextResponse.json({ error: 'Resume file is required.' }, { status: 400 });
+    }
+
+    if (resumeFile.size > MAX_FILE_SIZE) {
+      return NextResponse.json({ error: 'Resume file must be under 10MB.' }, { status: 400 });
+    }
+
+    resumeBuffer = Buffer.from(await resumeFile.arrayBuffer());
+    if (!isPdfUpload(resumeFile, resumeBuffer)) {
+      return NextResponse.json({ error: 'Only PDF resumes are supported.' }, { status: 400 });
+    }
+  }
+
   let rateLimitResult;
   try {
     rateLimitResult = await checkRateLimit(ip, 'ats-check', {
@@ -70,42 +111,24 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const formData = await request.formData();
-  const resumeFile = formData.get('resume');
-  const resumeIdRaw = formData.get('resumeId') ?? formData.get('resume_id');
-  const jobDescriptionRaw = formData.get('jobDescription');
-  const jobDescriptionUrlRaw = formData.get('jobDescriptionUrl');
-  const resumeId = typeof resumeIdRaw === 'string' ? resumeIdRaw.trim() : '';
-
-  let jobDescription = typeof jobDescriptionRaw === 'string' ? jobDescriptionRaw.trim() : '';
-  const jobDescriptionUrl = typeof jobDescriptionUrlRaw === 'string' ? jobDescriptionUrlRaw.trim() : '';
-  const hasUrlInput = Boolean(jobDescriptionUrl);
-
-  if (!jobDescription && jobDescriptionUrl) {
-    try {
-      jobDescription = await resolveJobDescriptionFromUrl(jobDescriptionUrl);
-    } catch (error: any) {
+  if (!jobDescription) {
+    const fromUrl = await resolveJobDescriptionFromUrl(jobDescriptionUrl);
+    if (!fromUrl) {
       return NextResponse.json(
-        { error: error?.message || 'Unable to fetch job description from URL.' },
-        { status: 400 }
+        {
+          error: "We couldn't read that job link. Paste the job description text instead.",
+          code: 'JOB_URL_UNREADABLE',
+          field: 'jobDescription',
+          sessionId,
+        },
+        { status: 422 }
       );
     }
-  }
-
-  if (!jobDescription) {
-    return NextResponse.json({ error: 'Job description is required.' }, { status: 400 });
-  }
-
-  const wordCount = countWords(jobDescription);
-  if (wordCount < PUBLIC_ATS_MIN_JOB_DESCRIPTION_WORDS && !hasUrlInput) {
-    return NextResponse.json(
-      { error: `Please paste the full job description (at least ${PUBLIC_ATS_MIN_JOB_DESCRIPTION_WORDS} words).` },
-      { status: 400 }
-    );
+    jobDescription = fromUrl;
   }
 
   let resumeText = '';
-  if (resumeId) {
+  if (!resumeBuffer) {
     const authSupabase = await createRouteHandlerClient(request);
     const {
       data: { user },
@@ -134,22 +157,9 @@ export async function POST(request: NextRequest) {
 
     resumeText = (resumeData as { raw_text?: string | null }).raw_text?.trim() || '';
   } else {
-    if (!(resumeFile instanceof File)) {
-      return NextResponse.json({ error: 'Resume file is required.' }, { status: 400 });
-    }
-
-    if (resumeFile.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: 'Resume file must be under 10MB.' }, { status: 400 });
-    }
-
-    const fileBuffer = Buffer.from(await resumeFile.arrayBuffer());
-    if (!isPdfUpload(resumeFile, fileBuffer)) {
-      return NextResponse.json({ error: 'Only PDF resumes are supported.' }, { status: 400 });
-    }
-
     let pdfData;
     try {
-      pdfData = await parsePdf(fileBuffer);
+      pdfData = await parsePdf(resumeBuffer);
     } catch (error) {
       console.error('PDF parse error:', error);
       return NextResponse.json(
@@ -219,12 +229,12 @@ export async function POST(request: NextRequest) {
     // Continue with DEFAULT_JOB_DATA
   }
 
-  const { data: cachedScore, error: cacheError } = await supabase
+  // Reuse a score only when it is this session's newest check. Sign-up carries
+  // over the newest one, so it has to be the one on screen.
+  const { data: newestScore, error: cacheError } = await supabase
     .from('anonymous_ats_scores')
     .select('*')
     .eq('session_id', sessionId)
-    .eq('resume_hash', resumeHash)
-    .eq('job_description_hash', jobHash)
     .gt('created_at', new Date(Date.now() - CACHE_TTL_MS).toISOString())
     .order('created_at', { ascending: false })
     .limit(1)
@@ -233,6 +243,11 @@ export async function POST(request: NextRequest) {
   if (cacheError) {
     console.error('Cache lookup error:', cacheError);
   }
+
+  const cachedScore =
+    newestScore?.resume_hash === resumeHash && newestScore?.job_description_hash === jobHash
+      ? newestScore
+      : null;
 
   if (cachedScore) {
     return NextResponse.json(formatResponse(cachedScore, sessionId, rateLimitResult.remaining, {
@@ -315,10 +330,6 @@ export function formatResponse(score: any, sessionId: string, remaining: number,
   return buildPublicAtsCheckResponse(score, sessionId, remaining, fitSource);
 }
 
-function countWords(text: string) {
-  return text.trim().split(/\s+/).filter(Boolean).length;
-}
-
 function normalizeJobUrl(rawUrl: string) {
   const trimmed = rawUrl
     .trim()
@@ -355,33 +366,33 @@ function buildJobDescriptionFromExtracted(extracted: ExtractedJobData) {
   return parts.join('\n').trim();
 }
 
-async function resolveJobDescriptionFromUrl(rawUrl: string) {
-  const normalizedUrl = normalizeJobUrl(rawUrl);
+/**
+ * The job text behind a link, or null when we could not read it. Never returns a
+ * placeholder: a score against a login wall or a bare URL is a wrong score.
+ */
+async function resolveJobDescriptionFromUrl(rawUrl: string): Promise<string | null> {
+  let normalizedUrl: string;
+  try {
+    normalizedUrl = normalizeJobUrl(rawUrl);
+  } catch {
+    return null;
+  }
 
   let extractedText = '';
+  let extractError: unknown;
   try {
     const extracted = await extractJob(normalizedUrl);
     extractedText = buildJobDescriptionFromExtracted(extracted);
-  } catch {
-    extractedText = '';
+  } catch (error) {
+    extractError = error;
   }
 
   if (countWords(extractedText) >= PUBLIC_ATS_MIN_JOB_DESCRIPTION_WORDS) {
     return extractedText;
   }
 
-  try {
-    const scraped = await scrapeJobDescription(normalizedUrl);
-    if (scraped && scraped.trim().length > 0) {
-      return scraped.trim();
-    }
-  } catch {
-    // Fall through to error below.
-  }
+  const fallback = await readJobTextFallback(normalizedUrl, extractError);
+  if (fallback) return fallback;
 
-  if (extractedText) {
-    return extractedText;
-  }
-
-  return `Job Posting URL: ${normalizedUrl}`;
+  return countWords(extractedText) >= MIN_USABLE_JOB_TEXT_WORDS ? extractedText : null;
 }

@@ -16,7 +16,15 @@
 
 **Rule:** in Hebrew strings, put a Hebrew word between Latin text and a number ("חבילה של 5 הורדות PDF ב-3.99$"), and render long URLs as links with a Hebrew label, never as text. Check every Hebrew string with numbers or Latin words in a browser, not only in the JSON.
 
-## Funnel overrides decide what /he shows (2026-10-31)
+## A PostHog event fired from a child's first effect can be lost (2026-12-24)
+
+**Symptom:** `ats_checker_view` was recorded once for 63 visitors in 90 days.
+
+**Root cause:** React runs child effects before parent effects, so the checker captured its view before the provider had called `initPostHog()`. PostHog drops events sent before init.
+
+**Rule:** a component that captures on mount calls `initPostHog()` first (it does nothing when already started). Counts of `ats_checker_view` before this fix are not usable as a denominator.
+
+## Funnel overrides decide what the landing shows, in English too (2026-10-31, seen again 2026-12-24)
 
 **Symptom:** a Hebrew copy fix in `src/messages/he.json` alone would change nothing on `/he`.
 
@@ -365,3 +373,15 @@ separate from hosted recording and production-configuration verification.
 **Symptom:** on the gpt-6-luna Preview check, a Quick Win turned "Helped document release notes" into "Documented release notes".
 **Root cause:** the prompt said any action-verb swap is fine, and `inflatedClaims` checked added scope and authority, not dropped shared credit.
 **Rule:** a rewrite may swap one contribution word for another ("helped" -> "assisted"), never drop them all. Enforced in `dropsContribution` (`src/lib/ats/quick-wins/grounding.ts`), not only in the prompt.
+
+## Mocking both page readers hid a job link regression (2026-12-25)
+
+**Symptom:** job pages with `<h3>` or Hebrew headings were refused as unreadable. All tests passed; two reviewers found it.
+**Root cause:** `THIN_JOB_EXTRACTION` was read as "login wall". Off LinkedIn it usually means the headings are not the English `<h2>`s `extractGeneric` knows. The tests mocked `extractJob` and the scraper, so no real page was ever read.
+**Rule:** use `readJobTextFallback` after a failed `extractJob`, and test link changes with real HTML through the real readers (`html` option in `ats-check-input-guards.test.ts`).
+
+## A Hebrew name in a response header throws (2026-12-25)
+
+**Symptom:** PDF and DOCX download returned 500 for every resume with a Hebrew contact name.
+**Root cause:** header values are Latin-1. `headers.set('Content-Disposition', ...)` throws on Hebrew, outside the route's try block.
+**Rule:** build it with `attachmentDisposition()` (`src/lib/content-disposition.ts`), never by hand.

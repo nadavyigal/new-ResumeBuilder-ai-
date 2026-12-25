@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ATS_SESSION_STORAGE_KEY, convertAtsSession, savePendingAtsSession } from "@/lib/convert-ats-session";
 import { ROUTES } from "@/lib/constants";
 import { defaultLocale } from "@/locales";
 
@@ -18,45 +19,38 @@ interface AuthFormProps {
   mode: "signin" | "signup";
 }
 
-const ATS_SESSION_STORAGE_KEY = "ats_session_id";
-
+/**
+ * `next` as a path on this site, or null. Resolved the way a browser would, since
+ * it drops tabs and newlines and reads a backslash as a slash: "/\t/host" and
+ * "/\\host" both leave the site.
+ */
 function getSafeRelativePath(value: string | null) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+  if (!value?.startsWith("/")) return null;
+  try {
+    const base = "https://this-site.invalid";
+    const url = new URL(value, base);
+    if (url.origin !== base || url.pathname.startsWith("//")) return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
     return null;
   }
-  return value;
 }
 
-async function convertPendingAtsSession(sessionId: string | null, accessToken?: string | null) {
-  const trimmedSessionId = sessionId?.trim();
-  if (!trimmedSessionId) return;
+/**
+ * The check this visitor came here to keep. It has to be both named in the URL,
+ * which only the checker's own buttons do, and stored in this browser. An id only
+ * in the URL may be anyone's; one only in storage may be an earlier visitor's.
+ */
+function getOwnAtsSession(urlSessionId: string | null) {
+  const stored = localStorage.getItem(ATS_SESSION_STORAGE_KEY);
+  return stored && stored === urlSessionId?.trim() ? stored : null;
+}
 
-  try {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-    if (accessToken) {
-      headers.Authorization = `Bearer ${accessToken}`;
-    }
-
-    const response = await fetch("/api/public/convert-session", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ sessionId: trimmedSessionId }),
-    });
-
-    if (response.status === 404) {
-      if (typeof window !== "undefined") {
-        localStorage.removeItem(ATS_SESSION_STORAGE_KEY);
-      }
-      return;
-    }
-
-    if (!response.ok) {
-      console.error("Anonymous ATS session conversion failed:", await response.text());
-    }
-  } catch (conversionError) {
-    console.error("Anonymous ATS session conversion error:", conversionError);
+async function carryAtsSession(userId: string, sessionId: string | null, accessToken?: string | null) {
+  if (!sessionId) return;
+  // The dashboard offers a retry for one that did not make it.
+  if ((await convertAtsSession(sessionId, accessToken)) === "failed") {
+    savePendingAtsSession(userId, sessionId);
   }
 }
 
@@ -74,6 +68,14 @@ export function AuthForm({ mode }: AuthFormProps) {
   const searchParams = useSearchParams();
   const supabase = createClientComponentClient();
 
+  // Someone who picks the other form keeps the check they came with.
+  const handoffQuery = new URLSearchParams();
+  for (const key of ["session_id", "next"]) {
+    const value = searchParams.get(key);
+    if (value) handoffQuery.set(key, value);
+  }
+  const handoffSuffix = handoffQuery.size > 0 ? `?${handoffQuery.toString()}` : "";
+
   // Check for error/success messages in URL params
   useEffect(() => {
     const urlError = searchParams.get('error');
@@ -88,6 +90,8 @@ export function AuthForm({ mode }: AuthFormProps) {
     setLoading(true);
     setError(null);
     setMessage(null);
+    // Stays busy until the next page opens, so a second click cannot submit again.
+    let leaving = false;
 
     try {
       if (mode === "signup") {
@@ -100,14 +104,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         // Get the current origin for the redirect URL
         const origin = typeof window !== 'undefined' ? window.location.origin : '';
         const localePrefix = locale === defaultLocale ? '' : `/${locale}`;
-        const querySessionId = searchParams.get("session_id")?.trim() || null;
-        const storedSessionId = typeof window !== 'undefined'
-          ? localStorage.getItem(ATS_SESSION_STORAGE_KEY)
-          : null;
-        const pendingSessionId = querySessionId ?? storedSessionId;
-        if (querySessionId && typeof window !== 'undefined') {
-          localStorage.setItem(ATS_SESSION_STORAGE_KEY, querySessionId);
-        }
+        const pendingSessionId = getOwnAtsSession(searchParams.get("session_id"));
 
         const nextParam = getSafeRelativePath(searchParams.get("next"));
         const callbackQuery = new URLSearchParams();
@@ -163,7 +160,8 @@ export function AuthForm({ mode }: AuthFormProps) {
             ...utmParams,
           });
 
-          await convertPendingAtsSession(pendingSessionId, data.session?.access_token);
+          await carryAtsSession(data.user.id, pendingSessionId, data.session?.access_token);
+          leaving = true;
           router.push(nextParam ?? ROUTES.dashboard);
         }
       } else {
@@ -182,12 +180,20 @@ export function AuthForm({ mode }: AuthFormProps) {
           });
         }
 
-        router.push(ROUTES.dashboard);
+        if (data.user) {
+          await carryAtsSession(
+            data.user.id,
+            getOwnAtsSession(searchParams.get("session_id")),
+            data.session?.access_token,
+          );
+        }
+        leaving = true;
+        router.push(getSafeRelativePath(searchParams.get("next")) ?? ROUTES.dashboard);
       }
     } catch (error: any) {
       setError(error.message);
     } finally {
-      setLoading(false);
+      if (!leaving) setLoading(false);
     }
   };
 
@@ -298,13 +304,13 @@ export function AuthForm({ mode }: AuthFormProps) {
 
           <div className="text-center">
             {mode === "signup" ? (
-              <Link href={ROUTES.auth.signIn}>
+              <Link href={`${ROUTES.auth.signIn}${handoffSuffix}`}>
                 <Button variant="outline" className="w-full">
                   {t("switchButtons.signIn")}
                 </Button>
               </Link>
             ) : (
-              <Link href={ROUTES.auth.signUp}>
+              <Link href={`${ROUTES.auth.signUp}${handoffSuffix}`}>
                 <Button variant="outline" className="w-full">
                   {t("switchButtons.createAccount")}
                 </Button>

@@ -126,7 +126,11 @@ export default function ResumeUploadPage() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || t("errors.generic"));
+        throw new Error(
+          errorData.code === "JOB_URL_UNREADABLE"
+            ? t("errors.jobUrlUnreadable")
+            : errorData.error || t("errors.generic")
+        );
       }
 
       const payload = await response.json();

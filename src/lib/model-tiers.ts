@@ -3,8 +3,9 @@
  *
  * Every model id used on the server comes from here. Each tier reads one env
  * var and falls back to the call site's code default. Live defaults are
- * TARGET_MODELS. gpt-4o and gpt-4o-mini shut down on 2027-01-14. An env var
- * still overrides the default; unsetting it returns to TARGET_MODELS.
+ * TARGET_MODELS. An env var still overrides the default; unsetting it returns
+ * to TARGET_MODELS. gpt-4o and gpt-4o-mini shut down on 2027-01-14: from then
+ * on an env var naming one of them is ignored (see MODEL_SHUTDOWN_DATES).
  *
  *   OPENAI_MODEL_PLAN    core CV tailoring           target gpt-6.2-sol
  *   OPENAI_MODEL_WRITER  cover letters, rewrites     target gpt-6.1-terra
@@ -49,9 +50,36 @@ export interface ModelSelection {
   reasoningEffort?: ReasoningEffort;
 }
 
+/**
+ * Models with an announced shutdown date (developers.openai.com/api/docs/deprecations,
+ * read 2026-12-24). From that date OpenAI rejects them, so an env var that still
+ * names one is ignored and the next setting in line is used.
+ */
+const MODEL_SHUTDOWN_DATES: Readonly<Record<string, string>> = {
+  'gpt-4o': '2027-01-14',
+  'gpt-4o-2024-08-06': '2027-01-14',
+  'gpt-4o-2024-11-20': '2027-01-14',
+  'gpt-4o-mini': '2027-01-14',
+  'gpt-4o-mini-2024-07-18': '2027-01-14',
+};
+
+function isShutDown(model: string): boolean {
+  const date = MODEL_SHUTDOWN_DATES[model.toLowerCase()];
+  return date !== undefined && Date.now() >= Date.parse(`${date}T00:00:00Z`);
+}
+
 function readEnv(name: string): string | undefined {
   const value = process.env[name]?.trim();
   return value ? value : undefined;
+}
+
+/** Read a model id from an env var; undefined when unset or already shut down. */
+function readModelEnv(name: string): string | undefined {
+  const model = readEnv(name);
+  if (!model) return undefined;
+  const date = MODEL_SHUTDOWN_DATES[model.toLowerCase()];
+  if (date) console.warn(`[model-tiers] ${name}=${model} shuts down on ${date}. Unset it or use a GPT-6 id.`);
+  return isShutDown(model) ? undefined : model;
 }
 
 /** True for model families that take `reasoning_effort` and reject sampling params. */
@@ -87,7 +115,9 @@ export function selectModel(
   overrideEnv?: string
 ): ModelSelection {
   const model =
-    (overrideEnv ? readEnv(overrideEnv) : undefined) ?? readEnv(`OPENAI_MODEL_${tier}`) ?? codeDefault;
+    (overrideEnv ? readModelEnv(overrideEnv) : undefined) ??
+    readModelEnv(`OPENAI_MODEL_${tier}`) ??
+    (isShutDown(codeDefault) ? TARGET_MODELS[tier] : codeDefault);
   if (!isReasoningModel(model)) return { tier, model };
 
   const envEffort = readEnv(`OPENAI_REASONING_EFFORT_${tier}`) as ReasoningEffort | undefined;

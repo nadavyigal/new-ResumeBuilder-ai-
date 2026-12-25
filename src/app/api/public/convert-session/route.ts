@@ -77,8 +77,11 @@ export async function POST(request: NextRequest) {
   }
 
   const serviceRole = createServiceRoleClient();
+  // Only the newest check of this browser session, whoever owns it. Claiming the
+  // newest *unclaimed* one instead would hand an earlier visitor's resume to
+  // whoever signs in next on a shared browser.
   const {
-    data: anonScore,
+    data: newestScore,
     error: lookupError,
     carryoverColumnsAvailable,
   } = await selectAnonymousScoreWithFallback<AnonymousAtsScoreRow>((columns) =>
@@ -86,7 +89,6 @@ export async function POST(request: NextRequest) {
       .from('anonymous_ats_scores')
       .select(columns)
       .eq('session_id', sessionId)
-      .is('user_id', null)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -97,36 +99,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to find session.' }, { status: 500 });
   }
 
-  if (!anonScore) {
-    const { data: convertedScore, error: convertedLookupError } =
-      await selectAnonymousScoreWithFallback((columns) =>
-        serviceRole
-          .from('anonymous_ats_scores')
-          .select(columns)
-          .eq('session_id', sessionId)
-          .eq('user_id', user.id)
-          .not('converted_at', 'is', null)
-          .order('converted_at', { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-      );
+  if (newestScore?.user_id === user.id) {
+    return NextResponse.json({
+      success: true,
+      alreadyConverted: true,
+      scoreData: serializeScoreData(newestScore),
+    });
+  }
 
-    if (convertedLookupError) {
-      console.error('Converted session lookup error:', convertedLookupError);
-      return NextResponse.json({ error: 'Failed to find session.' }, { status: 500 });
-    }
-
-    if (convertedScore) {
-      return NextResponse.json({
-        success: true,
-        alreadyConverted: true,
-        scoreData: serializeScoreData(convertedScore as AnonymousAtsScoreRow),
-      });
-    }
-
+  if (!newestScore || newestScore.user_id) {
     return NextResponse.json({ error: 'Session not found.' }, { status: 404 });
   }
 
+  const anonScore = newestScore;
   const convertedAt = new Date().toISOString();
   const { error: updateError } = await serviceRole
     .from('anonymous_ats_scores')

@@ -194,6 +194,19 @@ describe('/api/public/convert-session', () => {
     expect(store.updates).toHaveLength(0);
   });
 
+  it.each(['user-1', 'someone-else'])('never claims an older check once the newest belongs to %s', async (owner) => {
+    const row = { session_id: 'session-1', ats_suggestions: [], converted_at: null };
+    const { POST } = loadRoute([
+      { ...row, id: 1, user_id: null, ats_score: 20, created_at: '2026-07-03T08:00:00.000Z' },
+      { ...row, id: 2, user_id: owner, ats_score: 43, created_at: '2026-07-03T09:00:00.000Z', converted_at: '2026-07-03T09:01:00.000Z' },
+    ]);
+
+    const response = await POST(makeRequest({ sessionId: 'session-1' }));
+
+    expect(response.status).toBe(owner === 'user-1' ? 200 : 404);
+    expect(store.updates).toHaveLength(0);
+  });
+
   it('loads the latest converted score for the dashboard', async () => {
     const { GET } = loadRoute([
       {

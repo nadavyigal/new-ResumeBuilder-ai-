@@ -154,6 +154,18 @@ test.describe('free ATS checker activation path', () => {
     expect(sawRequest, 'the form must actually call /api/public/ats-check').toBe(true);
   });
 
+  test('the score leads to tailoring, and the check survives switching to sign-in', async ({ page }) => {
+    await page.route(CHECK_ENDPOINT, (route) => route.fulfill({ status: 200, json: SCORE_PAYLOAD }));
+
+    await page.goto('/ats-checker');
+    await fillAndSubmit(page);
+    await page.getByTestId('tailor-cta').click();
+
+    await expect(page).toHaveURL(new RegExp(`/auth/signup\\?.*session_id=${SCORE_PAYLOAD.sessionId}`));
+    await page.locator('a[href*="/auth/signin?"]').click();
+    await expect(page).toHaveURL(new RegExp(`/auth/signin\\?.*session_id=${SCORE_PAYLOAD.sessionId}`));
+  });
+
   test('the request carries the resume and the job description', async ({ page }) => {
     let body = '';
     await page.route(CHECK_ENDPOINT, async (route) => {

@@ -2,7 +2,7 @@
  * src/lib/model-tiers.ts: tier resolution and reasoning-model param handling.
  * The rejected params below were checked against the live API on 2026-11-23.
  */
-import { describe, it, expect, afterEach, jest } from '@jest/globals';
+import { describe, it, expect, afterEach, beforeEach, jest } from '@jest/globals';
 import { adaptChatParams, isReasoningModel, outputTokenCap, readUsage, selectModel, warnIfTruncated } from '@/lib/model-tiers';
 
 const ENV_KEYS = [
@@ -10,8 +10,17 @@ const ENV_KEYS = [
   'OPENAI_REASONING_EFFORT_PLAN', 'OPENAI_REASONING_EFFORT_WRITER', 'OPENAI_REASONING_EFFORT_FAST',
 ];
 
+// Cases below use gpt-4o as an ordinary env value, so hold the clock before its
+// shutdown date. After it, see retired-model-guard.test.ts.
+beforeEach(() => {
+  jest.useFakeTimers({ now: new Date('2026-12-24T00:00:00Z') });
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
 afterEach(() => {
   for (const key of ENV_KEYS) delete process.env[key];
+  jest.restoreAllMocks();
+  jest.useRealTimers();
 });
 
 describe('selectModel', () => {

@@ -137,7 +137,10 @@ describe('web export observability', () => {
     expect(source).toContain("posthog.capture('export_pdf_tapped'");
     expect(source).toContain('optimization_id: optimizationId');
     expect(source).toContain("platform: 'web'");
-    expect(source).toContain('window.location.href = `/api/download/${optimizationId}?fmt=pdf`');
+    // Saved in the page, so a failed export shows a message and never replaces
+    // the app with a raw error response.
+    expect(source).toContain('downloadResumePdf(optimizationId)');
+    expect(source).not.toContain('window.location.href = `/api/download/');
   });
 
   it('records authenticated PDF generation start and success on the server', async () => {

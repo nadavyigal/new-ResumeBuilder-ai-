@@ -45,7 +45,8 @@
         "minimumWords": "Add at least 100 words in the job description to run the check.",
         "invalidUrl": "Enter a valid job post URL.",
         "invalidResume": "Upload a valid PDF resume file to continue.",
-        "jobDescriptionRequired": "Add a job description (text or URL) to continue."
+        "jobDescriptionRequired": "Add a job description (text or URL) to continue.",
+        "jobUrlUnreadable": "We couldn't read that job link. Paste the job description text instead."
       },
       "checksRemaining": "{count} free checks remaining"
     },
@@ -152,7 +153,7 @@
       "appStoreButton": "Get Resumely on the App Store"
     },
     "score": {
-      "explainer": "Based on formatting + keyword match vs the job you paste. Not affiliated with any ATS vendor.",
+      "explainer": "Resumely's own estimate, based on formatting and keyword match with the job you paste. Not affiliated with any ATS vendor.",
       "fit": {
         "label": "Estimated fit",
         "note": "An estimate of your fit for this job, not a hiring guarantee.",
@@ -231,7 +232,9 @@
             }
           }
         }
-      }
+      },
+      "tailorCta": "Tailor my resume to this job",
+      "tailorDescription": "You'll create an account first. Your resume and this job come with you."
     }
   },
   "auth": {

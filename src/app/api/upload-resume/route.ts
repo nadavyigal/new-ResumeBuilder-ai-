@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createRouteHandlerClient } from "@/lib/supabase-server";
-import { extractJob, ThinJobExtractionError } from "@/lib/scraper/jobExtractor";
-import { scrapeJobDescription } from "@/lib/job-scraper";
+import { extractJob } from "@/lib/scraper/jobExtractor";
+import { readJobTextFallback } from "@/lib/scraper/readable-job-text";
 import {
   buildJobDescriptionTextFromParsed,
   buildParsedDataFromPlainText,
@@ -91,46 +91,28 @@ export async function POST(req: NextRequest) {
           jobDescriptionText = extracted.about_this_job;
         }
       } catch (err) {
-        const isThin =
-          err instanceof ThinJobExtractionError ||
-          (err as { code?: string })?.code === "THIN_JOB_EXTRACTION";
+        // Pasted text first: iOS sends it together with a link found inside it,
+        // which may be the company's homepage. Then one more try at the page,
+        // then an actionable error, never a stub.
+        const fallbackText =
+          jobDescription?.trim() || (await readJobTextFallback(jobDescriptionUrl, err)) || "";
 
-        if (isThin) {
-          // The URL was fetched but came back effectively empty (e.g. LinkedIn
-          // authwall). Prefer pasted text if the user provided it; otherwise
-          // hard-fail with an actionable message instead of scoring garbage.
-          if (jobDescription && jobDescription.trim()) {
-            jobDescriptionText = jobDescription;
-            extractedData = buildParsedDataFromPlainText(jobDescription, {
+        if (!fallbackText) {
+          return NextResponse.json(
+            {
+              error:
+                "We couldn't read that job link. Paste the job description text instead.",
+              code: "JOB_URL_UNREADABLE",
+              field: "jobDescription",
               sourceUrl: jobDescriptionUrl,
-            });
-            sourceUrl = jobDescriptionUrl;
-          } else {
-            return NextResponse.json(
-              {
-                error:
-                  "We couldn't read that job link. Paste the job description text instead.",
-                code: "JOB_URL_UNREADABLE",
-                field: "jobDescription",
-                sourceUrl: jobDescriptionUrl,
-              },
-              { status: 422 }
-            );
-          }
-        } else {
-          // Transient/parse failure (network, timeout): fall back to the simple
-          // scraper, then to a URL-only stub so optimization can still proceed.
-          try {
-            const text = await scrapeJobDescription(jobDescriptionUrl);
-            jobDescriptionText = text;
-            extractedData = buildParsedDataFromPlainText(text, { sourceUrl: jobDescriptionUrl });
-            sourceUrl = jobDescriptionUrl;
-          } catch {
-            jobDescriptionText = `Job Posting URL: ${jobDescriptionUrl}`;
-            extractedData = { fallback: true, source_url: jobDescriptionUrl };
-            sourceUrl = jobDescriptionUrl;
-          }
+            },
+            { status: 422 }
+          );
         }
+
+        jobDescriptionText = fallbackText;
+        extractedData = buildParsedDataFromPlainText(fallbackText, { sourceUrl: jobDescriptionUrl });
+        sourceUrl = jobDescriptionUrl;
       }
     } else if (jobDescription) {
       jobDescriptionText = jobDescription;

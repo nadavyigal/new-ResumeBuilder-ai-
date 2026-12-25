@@ -12,7 +12,8 @@ import type { QuickWinSuggestion } from "@/lib/ats/types";
 
 interface ATSScoreDisplayProps {
   data: ATSCheckerResponse;
-  onSignup: () => void;
+  /** `source` says which button was used, for the funnel. */
+  onSignup: (source: "tailor" | "save") => void;
   onCheckAnother?: () => void;
   checksRemainingLabel?: string | null;
 }
@@ -65,6 +66,20 @@ export function ATSScoreDisplay({ data, onSignup, onCheckAnother, checksRemainin
         <p className="mx-auto max-w-xs text-xs text-foreground/50">{t("explainer")}</p>
       </div>
 
+      {/* The next step, said up front: the account and the carry-over are named here
+          so neither is a surprise after the tap. Not a gate: every issue is
+          listed below it. */}
+      <div className="rounded-2xl border-2 border-mobile-cta/40 bg-mobile-cta/5 p-4 text-center space-y-2">
+        <Button
+          data-testid="tailor-cta"
+          onClick={() => onSignup("tailor")}
+          className="h-auto min-h-11 w-full whitespace-normal border-0 bg-[hsl(142_76%_24%)] text-white hover:bg-[hsl(142_76%_20%)]"
+        >
+          {t("tailorCta")}
+        </Button>
+        <p className="text-sm text-foreground/70">{t("tailorDescription")}</p>
+      </div>
+
       <MainIssuesSummary
         items={preview.topIssues}
         baseKey="landing.score.mainIssues"
@@ -87,7 +102,7 @@ export function ATSScoreDisplay({ data, onSignup, onCheckAnother, checksRemainin
       <div className="rounded-2xl border border-border bg-muted/40 p-4 text-center space-y-2">
         <h3 className="text-base font-semibold text-foreground">{t("saveTitle")}</h3>
         <p className="text-sm text-foreground/70">{t("saveDescription")}</p>
-        <Button variant="outline" data-testid="save-check-cta" onClick={onSignup}>
+        <Button variant="outline" data-testid="save-check-cta" onClick={() => onSignup("save")}>
           {t("saveCta")}
         </Button>
       </div>

@@ -24,6 +24,7 @@ import {
   type ResolvedAtsDisplay,
 } from "@/lib/ats/resolve-display-scores";
 import { useToast } from "@/hooks/useToast";
+import { downloadResumePdf, PdfDownloadError } from "@/lib/download-resume-pdf";
 import { useReadinessHighlights } from "@/hooks/useReadinessHighlights";
 import {
   Select,
@@ -87,6 +88,7 @@ export default function OptimizationPage() {
   const router = useRouter();
   const supabase = createClientComponentClient();
   const { toast } = useToast();
+  const [downloading, setDownloading] = useState(false);
   const t = useTranslations("dashboard.optimization");
   const locale = useLocale();
   const designDescription = currentDesignAssignment?.template?.description || t("design.defaultDescription");
@@ -632,9 +634,9 @@ export default function OptimizationPage() {
     window.print();
   };
 
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = async () => {
     const optimizationId = String(params.id || "");
-    if (!optimizationId) return;
+    if (!optimizationId || downloading) return;
 
     posthog.capture('export_pdf_tapped', {
       optimization_id: optimizationId,
@@ -642,7 +644,22 @@ export default function OptimizationPage() {
       platform: 'web',
       source: 'web_optimization_page',
     });
-    window.location.href = `/api/download/${optimizationId}?fmt=pdf`;
+    setDownloading(true);
+    try {
+      await downloadResumePdf(optimizationId);
+    } catch (error) {
+      console.error('PDF download failed:', error);
+      toast({
+        title: t('download.errorTitle'),
+        description:
+          error instanceof PdfDownloadError && error.status === 401
+            ? t('download.signInAgain')
+            : t('download.errorDescription'),
+        variant: 'destructive',
+      });
+    } finally {
+      setDownloading(false);
+    }
   };
 
 
@@ -899,9 +916,10 @@ export default function OptimizationPage() {
           </Button>
           <Button 
             onClick={handleDownloadPDF}
+            disabled={downloading}
             className="w-full text-xs md:text-sm px-2 md:px-4 h-10 md:h-9 bg-gray-900 hover:bg-gray-800 text-white"
           >
-            {t("actions.download")}
+            {downloading ? t("download.preparing") : t("actions.download")}
           </Button>
         </div>
 
