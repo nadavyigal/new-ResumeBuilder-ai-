@@ -70,14 +70,10 @@ function createAnonymousScoreStore(options: { undefinedColumn?: boolean } = {}) 
       return {
         select: jest.fn(() => ({
           eq: jest.fn(() => ({
-            eq: jest.fn(() => ({
-              eq: jest.fn(() => ({
-                gt: jest.fn(() => ({
-                  order: jest.fn(() => ({
-                    limit: jest.fn(() => ({
-                      maybeSingle: jest.fn(async () => ({ data: null, error: null })),
-                    })),
-                  })),
+            gt: jest.fn(() => ({
+              order: jest.fn(() => ({
+                limit: jest.fn(() => ({
+                  maybeSingle: jest.fn(async () => ({ data: null, error: null })),
                 })),
               })),
             })),

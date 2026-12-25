@@ -229,12 +229,12 @@ export async function POST(request: NextRequest) {
     // Continue with DEFAULT_JOB_DATA
   }
 
-  const { data: cachedScore, error: cacheError } = await supabase
+  // Reuse a score only when it is this session's newest check. Sign-up carries
+  // over the newest one, so it has to be the one on screen.
+  const { data: newestScore, error: cacheError } = await supabase
     .from('anonymous_ats_scores')
     .select('*')
     .eq('session_id', sessionId)
-    .eq('resume_hash', resumeHash)
-    .eq('job_description_hash', jobHash)
     .gt('created_at', new Date(Date.now() - CACHE_TTL_MS).toISOString())
     .order('created_at', { ascending: false })
     .limit(1)
@@ -243,6 +243,11 @@ export async function POST(request: NextRequest) {
   if (cacheError) {
     console.error('Cache lookup error:', cacheError);
   }
+
+  const cachedScore =
+    newestScore?.resume_hash === resumeHash && newestScore?.job_description_hash === jobHash
+      ? newestScore
+      : null;
 
   if (cachedScore) {
     return NextResponse.json(formatResponse(cachedScore, sessionId, rateLimitResult.remaining, {

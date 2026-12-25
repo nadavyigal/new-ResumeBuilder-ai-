@@ -74,6 +74,7 @@ describe('FreeATSChecker after the check', () => {
     mockUser = { id: 'user-1' };
     await check(200, score);
     await act(async () => tailor());
+    expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
     expect(global.fetch).toHaveBeenLastCalledWith('/api/public/convert-session', expect.objectContaining({
       body: JSON.stringify({ sessionId: 'session-1' }),
     }));

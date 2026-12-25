@@ -4,7 +4,7 @@ Current Phase: First-session conversion: web visitors see a score, then none con
 Active Story: PR 237 review fixes: job links, Hebrew errors, check carry-over, session import safety, Hebrew file names.
 Next Recommended Story: Founder merges PR 237, then PR 238. Then read ats_checker_signup_clicked by source for two weeks.
 Blockers: founder checks OPENAI_MODEL_* and AGENT_SDK_MODEL in Vercel before 2027-01-14.
-Last Validation: 2026-12-25 lint 0 errors, tsc 0, Jest 1423 passed, build passed; signed-in path not run live.
+Last Validation: 2026-12-25 lint 0 errors, tsc 0, Jest 1431 passed, build passed; signed-in path not run live.
 Last Updated: 2026-12-25
 
 # 2026-12-24: First-session fixes and the 2027-01-14 model shutdown guard

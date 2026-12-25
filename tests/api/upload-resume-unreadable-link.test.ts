@@ -69,6 +69,16 @@ describe('signed-in upload with a job link nobody could read', () => {
     expect(JSON.stringify(inserted.find((entry) => entry.table === 'job_descriptions')?.values)).toContain('Own analytics');
   });
 
+  it('prefers the pasted text over the page behind a link inside it', async () => {
+    const thin = Object.assign(new Error('thin'), { code: 'THIN_JOB_EXTRACTION' });
+    const homepage = Array(20).fill('Welcome to our company homepage.').join(' ');
+    const { POST, inserted } = loadRoute(async () => homepage, thin);
+    await POST(request({ jobDescriptionUrl: url, jobDescription: 'Senior analyst. Requirements: SQL and dashboards.' }));
+    const job = JSON.stringify(inserted.find((entry) => entry.table === 'job_descriptions')?.values);
+    expect(job).toContain('Senior analyst');
+    expect(job).not.toContain('homepage');
+  });
+
   it('uses the pasted text when there is some', async () => {
     const pasted = 'Senior analyst. Requirements: SQL, dashboards, stakeholder work.';
     const { POST, inserted } = loadRoute(async () => { throw new Error('network'); });

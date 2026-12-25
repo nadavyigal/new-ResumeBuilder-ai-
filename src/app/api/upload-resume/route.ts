@@ -91,11 +91,11 @@ export async function POST(req: NextRequest) {
           jobDescriptionText = extracted.about_this_job;
         }
       } catch (err) {
-        // One more try with the simple scraper, then pasted text, then an
-        // actionable error: never a stub, which used to be tailored against as
-        // if it were a job.
+        // Pasted text first: iOS sends it together with a link found inside it,
+        // which may be the company's homepage. Then one more try at the page,
+        // then an actionable error, never a stub.
         const fallbackText =
-          (await readJobTextFallback(jobDescriptionUrl, err)) || jobDescription?.trim() || "";
+          jobDescription?.trim() || (await readJobTextFallback(jobDescriptionUrl, err)) || "";
 
         if (!fallbackText) {
           return NextResponse.json(

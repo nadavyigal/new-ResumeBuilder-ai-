@@ -1,13 +1,16 @@
 import { MIN_USABLE_JOB_TEXT_WORDS } from '@/lib/ats/extraction-quality';
 import { scrapeJobDescription } from '@/lib/job-scraper';
 
-const WALL_MAX_WORDS = 100;
+const NOT_A_JOB_MAX_WORDS = 150;
+// Only trusted on a short page, since a real posting can sit under a cookie banner.
 // "Sign in" is not here: the scraper strips it as page noise before we see it.
-const WALL_TEXT = /\b(enable javascript|captcha|access denied|verify (that )?you are( a)? human)\b/i;
+const NOT_A_JOB_TEXT =
+  /\b(enable javascript|captcha|access denied|verify (that )?you are( a)? human|no longer (available|accepting)|has been filled|page not found|accept (all )?cookies)\b/i;
 
 function isLinkedIn(url: string) {
   try {
-    return new URL(url).hostname.toLowerCase().includes('linkedin.com');
+    const host = new URL(url).hostname.toLowerCase();
+    return host.includes('linkedin.com') || host === 'lnkd.in';
   } catch {
     return false;
   }
@@ -33,7 +36,7 @@ export async function readJobTextFallback(url: string, extractError?: unknown): 
     const text = (await scrapeJobDescription(url))?.trim() ?? '';
     const words = countWords(text);
     if (words < MIN_USABLE_JOB_TEXT_WORDS) return null;
-    if (words < WALL_MAX_WORDS && WALL_TEXT.test(text)) return null;
+    if (words < NOT_A_JOB_MAX_WORDS && NOT_A_JOB_TEXT.test(text)) return null;
     return text;
   } catch {
     return null;

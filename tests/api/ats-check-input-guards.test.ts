@@ -32,7 +32,8 @@ function loadRoute({
   extractJob = async () => { throw new Error('network'); },
   scrape = async () => { throw new Error('network'); },
   html,
-}: { html?: string; isPdf?: boolean; extractJob?: () => Promise<unknown>; scrape?: () => Promise<string> } = {}) {
+  newestRow = null,
+}: { newestRow?: unknown; html?: string; isPdf?: boolean; extractJob?: () => Promise<unknown>; scrape?: () => Promise<string> } = {}) {
   jest.resetModules();
   const checkRateLimit = jest.fn(async () => ({ allowed: true, remaining: 4, resetAt: new Date() }));
   const scoreResume = jest.fn(async () => ({
@@ -42,7 +43,7 @@ function loadRoute({
 
   const query: any = {};
   for (const method of ['select', 'eq', 'gt', 'order', 'limit', 'insert']) query[method] = () => query;
-  query.maybeSingle = async () => ({ data: null, error: null });
+  query.maybeSingle = async () => ({ data: newestRow, error: null });
   query.single = async () => ({
     data: { ats_score: 61, created_at: '2026-12-24T00:00:00Z', ats_suggestions: [], ats_quick_wins: [] },
     error: null,
@@ -104,6 +105,25 @@ describe('free check: rejected input does not use a weekly check', () => {
   });
 });
 
+describe('free check: repeating a check', () => {
+  const { hashContent } = require('@/lib/utils/hash-content');
+  const row = {
+    ats_score: 61, ats_suggestions: [], ats_quick_wins: [],
+    created_at: new Date().toISOString(), resume_hash: hashContent('Resume text'),
+  };
+
+  // Sign-up carries over the newest row, so an older one must not be shown again.
+  it.each([
+    ['reuses the newest check when it is the same one', hashContent(jobText), 0],
+    ['scores again when another job was checked in between', 'another-job', 1],
+  ])('%s', async (_name, job_description_hash, runs) => {
+    const route = loadRoute({ newestRow: { ...row, job_description_hash } });
+    const response = await route.POST(request({ jobDescription: jobText }, pdf()));
+    expect(response.status).toBe(200);
+    expect(route.scoreResume).toHaveBeenCalledTimes(runs as number);
+  });
+});
+
 describe('free check: an unreadable job link is never scored', () => {
   const link = { jobDescriptionUrl: 'https://jobs.example.com/1' };
 
@@ -118,14 +138,23 @@ describe('free check: an unreadable job link is never scored', () => {
     await expectUnreadable(loadRoute());
   });
 
-  it('when LinkedIn serves a login wall, without scoring the wall text', async () => {
+  it.each(['https://www.linkedin.com/jobs/view/1', 'https://lnkd.in/abc'])('when LinkedIn serves a login wall for %s', async (jobDescriptionUrl) => {
     const route = loadRoute({
       extractJob: async () => { throw new ThinJobExtractionError('thin'); },
       scrape: async () => Array(80).fill('Sign in to continue').join(' '),
     });
-    const response = await route.POST(request({ jobDescriptionUrl: 'https://www.linkedin.com/jobs/view/1' }, pdf()));
+    const response = await route.POST(request({ jobDescriptionUrl }, pdf()));
     expect(response.status).toBe(422);
     expect(route.scoreResume).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'This position has been filled.',
+    'This job is no longer available.',
+    'Page not found.',
+    'Accept all cookies to continue.',
+  ])('when the page says: %s', async (notice) => {
+    await expectUnreadable(loadRoute({ html: `<main>${notice} ${Array(12).fill('We are a growing team.').join(' ')}</main>` }));
   });
 
   it('when another site shows a robot check', async () => {

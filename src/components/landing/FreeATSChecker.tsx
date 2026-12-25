@@ -78,6 +78,7 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
   const router = useRouter();
   const { user } = useAuth();
   const carryingRef = useRef(false);
+  const [carrying, setCarrying] = useState(false);
   const t = useTranslations("landing.atsChecker");
   const locale = useLocale();
 
@@ -232,6 +233,7 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
     if (user && activeSessionId) {
       if (carryingRef.current) return;
       carryingRef.current = true;
+      setCarrying(true);
       if ((await convertAtsSession(activeSessionId)) === "failed") {
         savePendingAtsSession(user.id, activeSessionId);
       }
@@ -394,12 +396,14 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
                 </div>
               )}
               {step === "results" && scoreData && (
-                <ATSScoreDisplay
-                  data={scoreData}
-                  onSignup={handleSignup}
-                  onCheckAnother={handleBackToChecker}
-                  checksRemainingLabel={checksRemainingLabel}
-                />
+                <div aria-busy={carrying} className={carrying ? "pointer-events-none opacity-60" : undefined}>
+                  <ATSScoreDisplay
+                    data={scoreData}
+                    onSignup={handleSignup}
+                    onCheckAnother={handleBackToChecker}
+                    checksRemainingLabel={checksRemainingLabel}
+                  />
+                </div>
               )}
             </div>
           </div>
