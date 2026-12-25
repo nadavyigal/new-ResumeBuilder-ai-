@@ -1,10 +1,10 @@
 # 2026-12-25: verify skill (run the app before committing)
 
 Current Phase: Agent setup: a verify skill that runs the app, then short product, design and security docs.
-Active Story: PRODUCT.md, DESIGN.md, docs/security-principles.md written; CLAUDE.md imports AGENTS.md and its duplicate rules are gone.
-Next Recommended Story: Correct the remaining outdated doc lines on this branch, then run scripts/check.sh and two AI reviews.
-Blockers: Founder merge. Agent-policy change, so it needs two AI reviews.
-Last Validation: 2026-12-25 docs written from repo sources; check.sh not run yet, no product code changed.
+Active Story: Product, design and security pages written; project-context.md now says payments go through Apple, not Stripe.
+Next Recommended Story: On 3 January, look at how often the verify skill caught something before a commit.
+Blockers: Two AI reviews, then founder merge (agent-policy change).
+Last Validation: 2026-12-25 scripts/check.sh passed: 1364 tests passed, 81 skipped, 0 lint errors.
 Last Updated: 2026-12-25
 
 # 2026-12-19: scripts/check.sh and REVIEW.md (agent guardrails Wave 2)
