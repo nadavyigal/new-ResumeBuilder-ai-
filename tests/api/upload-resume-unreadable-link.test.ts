@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 /** The signed-in upload must not optimize against the text "Job Posting URL: ...". */
-function loadRoute(scrape: () => Promise<string>) {
+function loadRoute(scrape: () => Promise<string>, extractError: Error = new Error('network')) {
   jest.resetModules();
   const inserted: Array<{ table: string; values: any }> = [];
   const from = (table: string) => {
@@ -31,7 +31,7 @@ function loadRoute(scrape: () => Promise<string>) {
   jest.doMock('@/lib/job-scraper', () => ({ __esModule: true, scrapeJobDescription: scrape }));
   jest.doMock('@/lib/scraper/jobExtractor', () => ({
     __esModule: true,
-    extractJob: async () => { throw new Error('network'); },
+    extractJob: async () => { throw extractError; },
     ThinJobExtractionError: class extends Error {},
   }));
   const { POST } = require('@/app/api/upload-resume/route');
@@ -58,6 +58,15 @@ describe('signed-in upload with a job link nobody could read', () => {
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ code: 'JOB_URL_UNREADABLE' });
     expect(inserted).toEqual([]);
+  });
+
+  it('reads a page whose headings the extractor does not know', async () => {
+    const thin = Object.assign(new Error('thin'), { code: 'THIN_JOB_EXTRACTION' });
+    const text = Array(20).fill('Own analytics and customer onboarding.').join(' ');
+    const { POST, inserted } = loadRoute(async () => text, thin);
+    const response = await POST(request({ jobDescriptionUrl: url }));
+    expect(response.status).not.toBe(422);
+    expect(JSON.stringify(inserted.find((entry) => entry.table === 'job_descriptions')?.values)).toContain('Own analytics');
   });
 
   it('uses the pasted text when there is some', async () => {

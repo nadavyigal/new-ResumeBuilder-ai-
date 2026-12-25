@@ -39,6 +39,18 @@ describe('downloadResumePdf', () => {
     expect(clicked).toEqual([{ href: 'blob:pdf', download: 'Ada_Resume.pdf' }]);
   });
 
+  it('saves a Hebrew name', async () => {
+    const { attachmentDisposition } = require('@/lib/content-disposition');
+    respond({ ok: true, status: 200, type: 'application/pdf', disposition: attachmentDisposition('דנה_לוי_Resume.pdf') });
+    await downloadResumePdf('opt-1');
+    expect(clicked[0].download).toBe('דנה_לוי_Resume.pdf');
+  });
+
+  it('says when the reason is an ended session', async () => {
+    respond({ ok: false, status: 401, type: 'application/json' });
+    await expect(downloadResumePdf('opt-1')).rejects.toMatchObject({ status: 401 });
+  });
+
   it.each([
     ['a server error', { ok: false, status: 500, type: 'application/json' }],
     ['a page instead of a PDF', { ok: true, status: 200, type: 'text/html' }],

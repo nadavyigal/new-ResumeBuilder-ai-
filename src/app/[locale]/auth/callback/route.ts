@@ -122,13 +122,13 @@ export async function GET(
                 .from('anonymous_ats_scores')
                 .select(columns)
                 .eq('session_id', sessionId)
-                .is('user_id', null)
                 .order('created_at', { ascending: false })
                 .limit(1)
                 .maybeSingle(),
             );
 
-          if (anonScore) {
+          // The newest check only, and only if nobody owns it: see convert-session.
+          if (anonScore && !anonScore.user_id) {
             await serviceRole
               .from('anonymous_ats_scores')
               .update({

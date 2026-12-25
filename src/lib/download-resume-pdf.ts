@@ -1,3 +1,12 @@
+import { filenameFromDisposition } from '@/lib/content-disposition';
+
+export class PdfDownloadError extends Error {
+  constructor(public readonly status: number) {
+    super(`PDF download failed (${status})`);
+    this.name = 'PdfDownloadError';
+  }
+}
+
 /**
  * Save a tailored resume as a PDF without leaving the page.
  *
@@ -9,11 +18,10 @@ export async function downloadResumePdf(optimizationId: string): Promise<void> {
   const response = await fetch(`/api/download/${optimizationId}?fmt=pdf`);
   const type = response.headers.get('content-type') ?? '';
   if (!response.ok || !type.includes('application/pdf')) {
-    throw new Error(`PDF download failed (${response.status})`);
+    throw new PdfDownloadError(response.status);
   }
 
-  const disposition = response.headers.get('content-disposition') ?? '';
-  const fileName = disposition.match(/filename="?([^";]+)"?/i)?.[1] ?? 'resume.pdf';
+  const fileName = filenameFromDisposition(response.headers.get('content-disposition')) ?? 'resume.pdf';
 
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');

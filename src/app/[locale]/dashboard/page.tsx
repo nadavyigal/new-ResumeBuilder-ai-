@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Upload, Palette, Briefcase, TrendingUp, Sparkles, CheckCircle } from "@
 import { ROUTES } from "@/lib/constants";
 import { useTranslations } from "next-intl";
 import { posthog } from "@/lib/posthog";
+import { clearPendingAtsSession, convertAtsSession, readPendingAtsSession } from "@/lib/convert-ats-session";
 
 type ConvertedScore = {
   ats_score: number;
@@ -26,6 +27,9 @@ export default function DashboardPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [convertedScore, setConvertedScore] = useState<any | null>(null);
+  const userId = user?.id;
+  const [carryoverFailed, setCarryoverFailed] = useState(false);
+  const [retryingCarryover, setRetryingCarryover] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
   const [optimizeError, setOptimizeError] = useState<string | null>(null);
   const suggestionsCount = useMemo(() => {
@@ -33,21 +37,35 @@ export default function DashboardPage() {
     return convertedScore.ats_suggestions.length;
   }, [convertedScore]);
 
+  const loadConvertedScore = useCallback(async () => {
+    if (!userId) return;
+
+    // A check that did not make it across at sign-in gets another try first.
+    const pendingSessionId = readPendingAtsSession(userId);
+    if (pendingSessionId) {
+      const failed = (await convertAtsSession(pendingSessionId)) === "failed";
+      setCarryoverFailed(failed);
+      if (!failed) clearPendingAtsSession();
+    }
+
+    const response = await fetch("/api/public/convert-session");
+    if (!response.ok) return;
+
+    const payload = await response.json();
+    if (payload?.scoreData) {
+      setConvertedScore(payload.scoreData as ConvertedScore);
+    }
+  }, [userId]);
+
   useEffect(() => {
-    if (!user) return;
-
-    const loadConvertedScore = async () => {
-      const response = await fetch("/api/public/convert-session");
-      if (!response.ok) return;
-
-      const payload = await response.json();
-      if (payload?.scoreData) {
-        setConvertedScore(payload.scoreData as ConvertedScore);
-      }
-    };
-
     loadConvertedScore();
-  }, [user]);
+  }, [loadConvertedScore]);
+
+  const handleRetryCarryover = async () => {
+    setRetryingCarryover(true);
+    await loadConvertedScore().catch(() => {});
+    setRetryingCarryover(false);
+  };
 
   // WP-49: the anonymous check carried its resume and job description into this
   // account, so the user can optimize without re-uploading either one.
@@ -142,6 +160,23 @@ export default function DashboardPage() {
               {t("welcome.subtitle")}
             </p>
           </div>
+
+          {carryoverFailed && (
+            <Card role="alert" className="border-2 border-border">
+              <CardContent className="flex flex-col gap-3 pt-6 md:flex-row md:items-center md:justify-between">
+                <p className="text-sm md:text-base text-foreground">{t("conversion.carryoverFailed")}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="carryover-retry"
+                  onClick={handleRetryCarryover}
+                  disabled={retryingCarryover}
+                >
+                  {t("conversion.carryoverRetry")}
+                </Button>
+              </CardContent>
+            </Card>
+          )}
 
           {convertedScore && (
             <Card className="border-2 border-mobile-cta/40 bg-mobile-cta/5">

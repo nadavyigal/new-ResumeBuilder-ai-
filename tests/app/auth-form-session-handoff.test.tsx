@@ -87,6 +87,9 @@ describe('AuthForm anonymous ATS session handoff', () => {
     signUp.mockReset();
     searchParams = new URLSearchParams('session_id=session-1&next=/dashboard');
     window.localStorage.clear();
+    window.sessionStorage.clear();
+    // The checker stores the id of the check it ran in this browser.
+    window.localStorage.setItem('ats_session_id', 'session-1');
     global.fetch = jest.fn(async () => ({
       ok: true,
       text: async () => '',
@@ -140,15 +143,15 @@ describe('AuthForm anonymous ATS session handoff', () => {
     expect(signUpArgs.options.emailRedirectTo).toContain('/auth/callback?');
     expect(signUpArgs.options.emailRedirectTo).toContain('session_id=session-1');
     expect(signUpArgs.options.emailRedirectTo).toContain('next=%2Fdashboard');
-    expect(window.localStorage.getItem('ats_session_id')).toBe('session-1');
-    expect(global.fetch).toHaveBeenCalledWith('/api/public/convert-session', {
+    expect(window.localStorage.getItem('ats_session_id')).toBeNull();
+    expect(global.fetch).toHaveBeenCalledWith('/api/public/convert-session', expect.objectContaining({
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: 'Bearer access-token-1',
       },
       body: JSON.stringify({ sessionId: 'session-1' }),
-    });
+    }));
     expect(push).toHaveBeenCalledWith('/dashboard');
   });
 
@@ -172,6 +175,58 @@ describe('AuthForm anonymous ATS session handoff', () => {
       body: JSON.stringify({ sessionId: 'session-1' }),
     }));
     expect(push).toHaveBeenCalledWith('/dashboard/resume');
+  });
+
+  it.each(['signin', 'signup'])('ignores a check id from a crafted %s link', async (mode) => {
+    searchParams = new URLSearchParams('session_id=attacker-session');
+    window.localStorage.removeItem('ats_session_id');
+    if (mode === 'signin') {
+      await signIn();
+    } else {
+      (signUp as any).mockResolvedValue({
+        data: { user: { id: 'user-1', email_confirmed_at: '2026-07-03T09:00:00.000Z' }, session: null }, error: null,
+      });
+      const { AuthForm } = require('@/components/auth/auth-form');
+      await act(async () => root.render(<AuthForm mode="signup" />));
+      await act(async () => {
+        container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      });
+      await flushReact();
+      expect(JSON.stringify((signUp as any).mock.calls)).not.toContain('attacker-session');
+    }
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it('keeps the check for a retry when it could not be carried over', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    global.fetch = jest.fn(async () => ({ ok: false, status: 500, text: async () => '' })) as unknown as typeof fetch;
+    await signIn();
+    const { readPendingAtsSession } = require('@/lib/convert-ats-session');
+    expect(readPendingAtsSession('user-1')).toBe('session-1');
+    expect(readPendingAtsSession('user-2')).toBeNull();
+    expect(push).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it('does not hold up sign-in when carrying the check hangs', async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      global.fetch = jest.fn((_url: unknown, init: any) => new Promise((_resolve, reject) => {
+        init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+      })) as unknown as typeof fetch;
+      await signIn();
+      expect(push).not.toHaveBeenCalled();
+      await act(async () => { await jest.advanceTimersByTimeAsync(8000); });
+      expect(push).toHaveBeenCalledWith('/dashboard');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps the button disabled while the next page opens', async () => {
+    await signIn();
+    expect((container.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('does not convert a leftover stored check on an ordinary sign-in', async () => {

@@ -6,6 +6,7 @@ import { callPDFService } from "@/lib/pdf-service-client";
 import type { OptimizedResume } from "@/lib/ai-optimizer";
 import { logger } from "@/lib/agent/utils/logger";
 import { captureServerEvent } from "@/lib/posthog-server";
+import { attachmentDisposition } from "@/lib/content-disposition";
 import { authorizeExport } from "@/lib/export-credits";
 
 export const runtime = "nodejs";
@@ -176,7 +177,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const headers = new Headers();
   headers.set("Content-Type", contentType);
-  headers.set("Content-Disposition", `attachment; filename="${filename}"`);
+  headers.set("Content-Disposition", attachmentDisposition(filename));
   headers.set("Cache-Control", "no-store");
   if (format === "pdf" && pdfResult) {
     // Helpful for debugging production issues via DevTools/Network.

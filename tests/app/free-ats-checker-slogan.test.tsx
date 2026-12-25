@@ -20,6 +20,11 @@ jest.mock('@/navigation', () => ({
 }));
 
 const analyticsCalls: string[] = [];
+jest.mock('@/components/providers/auth-provider', () => ({
+  __esModule: true,
+  useAuth: () => ({ user: null, loading: false }),
+}));
+
 jest.mock('@/lib/posthog', () => ({
   __esModule: true,
   initPostHog: () => analyticsCalls.push('init'),

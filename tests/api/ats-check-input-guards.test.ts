@@ -31,7 +31,8 @@ function loadRoute({
   isPdf = true,
   extractJob = async () => { throw new Error('network'); },
   scrape = async () => { throw new Error('network'); },
-}: { isPdf?: boolean; extractJob?: () => Promise<unknown>; scrape?: () => Promise<string> } = {}) {
+  html,
+}: { html?: string; isPdf?: boolean; extractJob?: () => Promise<unknown>; scrape?: () => Promise<string> } = {}) {
   jest.resetModules();
   const checkRateLimit = jest.fn(async () => ({ allowed: true, remaining: 4, resetAt: new Date() }));
   const scoreResume = jest.fn(async () => ({
@@ -64,6 +65,15 @@ function loadRoute({
   jest.doMock('@/lib/rate-limiting/get-client-ip', () => ({ __esModule: true, getClientIP: () => '203.0.113.1' }));
   jest.doMock('@/lib/job-scraper', () => ({ __esModule: true, scrapeJobDescription }));
   jest.doMock('@/lib/scraper/jobExtractor', () => ({ __esModule: true, extractJob: jest.fn(extractJob), ThinJobExtractionError }));
+
+  if (html !== undefined) {
+    // The real readers against a real page: mocks hid a regression here once.
+    jest.dontMock('@/lib/job-scraper');
+    jest.dontMock('@/lib/scraper/jobExtractor');
+    global.fetch = jest.fn(async () => ({
+      ok: true, status: 200, statusText: 'OK', headers: { get: () => 'text/html' }, text: async () => html,
+    })) as unknown as typeof fetch;
+  }
 
   const { POST } = require('@/app/api/public/ats-check/route');
   return { POST, checkRateLimit, scoreResume, scrapeJobDescription };
@@ -108,11 +118,33 @@ describe('free check: an unreadable job link is never scored', () => {
     await expectUnreadable(loadRoute());
   });
 
-  it('when the page is a login wall, without scoring the wall text', async () => {
-    await expectUnreadable(loadRoute({
+  it('when LinkedIn serves a login wall, without scoring the wall text', async () => {
+    const route = loadRoute({
       extractJob: async () => { throw new ThinJobExtractionError('thin'); },
       scrape: async () => Array(80).fill('Sign in to continue').join(' '),
-    }));
+    });
+    const response = await route.POST(request({ jobDescriptionUrl: 'https://www.linkedin.com/jobs/view/1' }, pdf()));
+    expect(response.status).toBe(422);
+    expect(route.scoreResume).not.toHaveBeenCalled();
+  });
+
+  it('when another site shows a robot check', async () => {
+    const wall = `Please verify you are human. ${Array(8).fill('This page checks your browser first.').join(' ')}`;
+    await expectUnreadable(loadRoute({ html: `<main>${wall}</main>` }));
+  });
+
+  it('when the page only holds a stray list', async () => {
+    await expectUnreadable(loadRoute({ html: '<h1>Careers</h1><h2>Skills</h2><ul><li>Python</li></ul>' }));
+  });
+
+  it.each([
+    ['h3 headings', `<main><h1>Analyst</h1><h3>Requirements</h3><p>${jobText}</p></main>`],
+    ['Hebrew headings', `<article><h2>דרישות</h2><p>${Array(20).fill('ניסיון בניתוח נתונים ועבודה מול לקוחות').join(' ')}</p></article>`],
+  ])('but a readable page with %s is scored', async (_name, html) => {
+    const route = loadRoute({ html });
+    const response = await route.POST(request(link, pdf()));
+    expect(response.status).toBe(200);
+    expect(route.scoreResume).toHaveBeenCalledTimes(1);
   });
 
   it('when the fallback reader finds only a few words', async () => {

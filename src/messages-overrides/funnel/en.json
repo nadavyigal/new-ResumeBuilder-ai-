@@ -45,7 +45,8 @@
         "minimumWords": "Add at least 100 words in the job description to run the check.",
         "invalidUrl": "Enter a valid job post URL.",
         "invalidResume": "Upload a valid PDF resume file to continue.",
-        "jobDescriptionRequired": "Add a job description (text or URL) to continue."
+        "jobDescriptionRequired": "Add a job description (text or URL) to continue.",
+        "jobUrlUnreadable": "We couldn't read that job link. Paste the job description text instead."
       },
       "checksRemaining": "{count} free checks remaining"
     },

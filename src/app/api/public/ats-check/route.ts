@@ -9,7 +9,7 @@ import { checkRateLimit } from '@/lib/rate-limiting/check-rate-limit';
 import { getClientIP } from '@/lib/rate-limiting/get-client-ip';
 import { hashContent } from '@/lib/utils/hash-content';
 import { isPdfUpload } from '@/lib/utils/pdf-validation';
-import { scrapeJobDescription } from '@/lib/job-scraper';
+import { countWords, readJobTextFallback } from '@/lib/scraper/readable-job-text';
 import { extractJob } from '@/lib/scraper/jobExtractor';
 import type { ExtractedJobData } from '@/lib/scraper/jobExtractor';
 import { extractJobData } from '@/lib/ats/extractors/jd-extractor';
@@ -325,10 +325,6 @@ export function formatResponse(score: any, sessionId: string, remaining: number,
   return buildPublicAtsCheckResponse(score, sessionId, remaining, fitSource);
 }
 
-function countWords(text: string) {
-  return text.trim().split(/\s+/).filter(Boolean).length;
-}
-
 function normalizeJobUrl(rawUrl: string) {
   const trimmed = rawUrl
     .trim()
@@ -378,25 +374,20 @@ async function resolveJobDescriptionFromUrl(rawUrl: string): Promise<string | nu
   }
 
   let extractedText = '';
+  let extractError: unknown;
   try {
     const extracted = await extractJob(normalizedUrl);
     extractedText = buildJobDescriptionFromExtracted(extracted);
   } catch (error) {
-    // Fetched, but effectively empty (a login wall). The plain scraper would
-    // only return the wall's own words. Same rule as /api/upload-resume.
-    if ((error as { code?: string })?.code === 'THIN_JOB_EXTRACTION') return null;
+    extractError = error;
   }
 
   if (countWords(extractedText) >= PUBLIC_ATS_MIN_JOB_DESCRIPTION_WORDS) {
     return extractedText;
   }
 
-  try {
-    const scraped = (await scrapeJobDescription(normalizedUrl))?.trim() ?? '';
-    if (countWords(scraped) >= MIN_USABLE_JOB_TEXT_WORDS) return scraped;
-  } catch {
-    // Fall through to whatever the extractor found.
-  }
+  const fallback = await readJobTextFallback(normalizedUrl, extractError);
+  if (fallback) return fallback;
 
-  return extractedText || null;
+  return countWords(extractedText) >= MIN_USABLE_JOB_TEXT_WORDS ? extractedText : null;
 }

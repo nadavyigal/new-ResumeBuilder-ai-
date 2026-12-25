@@ -14,6 +14,7 @@ import { buildParsedDataFromPlainText, resolveJobDescriptionText } from '@/lib/a
 export type AnonymousCarryoverRow = {
   id: number;
   session_id?: string | null;
+  user_id?: string | null;
   ats_score: number;
   ats_suggestions: unknown;
   created_at: string;
@@ -42,11 +43,11 @@ const CARRIED_RESUME_FILENAME = 'ats-check-resume.pdf';
 
 /** Columns that exist once migration 20260720000000 is applied. */
 export const CARRYOVER_SCORE_COLUMNS =
-  'id, session_id, ats_score, ats_suggestions, created_at, converted_at, resume_text, job_description_text, job_title, job_source_url, resume_id, job_description_id';
+  'id, session_id, user_id, ats_score, ats_suggestions, created_at, converted_at, resume_text, job_description_text, job_title, job_source_url, resume_id, job_description_id';
 
 /** Columns that exist regardless of migration state. */
 export const LEGACY_SCORE_COLUMNS =
-  'id, session_id, ats_score, ats_suggestions, created_at, converted_at';
+  'id, session_id, user_id, ats_score, ats_suggestions, created_at, converted_at';
 
 /**
  * Postgres 42703 = undefined_column. PostgREST also reports the schema-cache

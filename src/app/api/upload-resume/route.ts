@@ -1,8 +1,7 @@
-import { MIN_USABLE_JOB_TEXT_WORDS } from "@/lib/ats/extraction-quality";
 import { NextRequest, NextResponse } from "next/server";
 import { createRouteHandlerClient } from "@/lib/supabase-server";
-import { extractJob, ThinJobExtractionError } from "@/lib/scraper/jobExtractor";
-import { scrapeJobDescription } from "@/lib/job-scraper";
+import { extractJob } from "@/lib/scraper/jobExtractor";
+import { readJobTextFallback } from "@/lib/scraper/readable-job-text";
 import {
   buildJobDescriptionTextFromParsed,
   buildParsedDataFromPlainText,
@@ -92,24 +91,11 @@ export async function POST(req: NextRequest) {
           jobDescriptionText = extracted.about_this_job;
         }
       } catch (err) {
-        const isThin =
-          err instanceof ThinJobExtractionError ||
-          (err as { code?: string })?.code === "THIN_JOB_EXTRACTION";
-
-        // A login wall was fetched but is effectively empty, so the simple scraper
-        // would only return the wall's words. Other failures (network, timeout)
-        // get one more try with it. Then pasted text, then an actionable error:
-        // never a stub, which used to be tailored against as if it were a job.
-        let fallbackText = "";
-        if (!isThin) {
-          try {
-            const scraped = (await scrapeJobDescription(jobDescriptionUrl))?.trim() ?? "";
-            if (scraped.split(/\s+/).length >= MIN_USABLE_JOB_TEXT_WORDS) fallbackText = scraped;
-          } catch {
-            // Fall through to the pasted text.
-          }
-        }
-        fallbackText = fallbackText || jobDescription?.trim() || "";
+        // One more try with the simple scraper, then pasted text, then an
+        // actionable error: never a stub, which used to be tailored against as
+        // if it were a job.
+        const fallbackText =
+          (await readJobTextFallback(jobDescriptionUrl, err)) || jobDescription?.trim() || "";
 
         if (!fallbackText) {
           return NextResponse.json(

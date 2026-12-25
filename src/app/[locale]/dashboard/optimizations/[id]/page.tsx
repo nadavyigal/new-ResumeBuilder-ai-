@@ -24,7 +24,7 @@ import {
   type ResolvedAtsDisplay,
 } from "@/lib/ats/resolve-display-scores";
 import { useToast } from "@/hooks/useToast";
-import { downloadResumePdf } from "@/lib/download-resume-pdf";
+import { downloadResumePdf, PdfDownloadError } from "@/lib/download-resume-pdf";
 import { useReadinessHighlights } from "@/hooks/useReadinessHighlights";
 import {
   Select,
@@ -651,7 +651,10 @@ export default function OptimizationPage() {
       console.error('PDF download failed:', error);
       toast({
         title: t('download.errorTitle'),
-        description: t('download.errorDescription'),
+        description:
+          error instanceof PdfDownloadError && error.status === 401
+            ? t('download.signInAgain')
+            : t('download.errorDescription'),
         variant: 'destructive',
       });
     } finally {

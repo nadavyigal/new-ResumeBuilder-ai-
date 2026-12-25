@@ -62,6 +62,11 @@ jest.mock('@/navigation', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
+jest.mock('@/components/providers/auth-provider', () => ({
+  __esModule: true,
+  useAuth: () => ({ user: null, loading: false }),
+}));
+
 jest.mock('@/lib/posthog', () => ({
   __esModule: true,
   initPostHog: jest.fn(),

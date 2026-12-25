@@ -40,7 +40,8 @@
       "loginLink": "Log in",
       "errors": {
         "generic": "We couldn't process your request. Check your internet connection and try again.",
-        "connection": "Can't reach our servers. Check your connection and try again."
+        "connection": "Can't reach our servers. Check your connection and try again.",
+        "jobUrlUnreadable": "We couldn't read that job link. Paste the job description text instead."
       },
       "checksRemaining": "You have {count} free checks left this week"
     },
@@ -801,7 +802,9 @@
         "cta": "See What to Fix",
         "optimizeCta": "Optimize This Resume",
         "optimizing": "Optimizing…",
-        "optimizeError": "We could not start the optimization. Please try again."
+        "optimizeError": "We could not start the optimization. Please try again.",
+        "carryoverFailed": "Your latest check isn't in your account yet.",
+        "carryoverRetry": "Try again"
       },
       "actions": {
         "uploadTitle": "Check a New Resume",
@@ -861,7 +864,8 @@
         "missingDescription": "Paste the job description so we can compare.",
         "missingUrl": "Add the URL to the job posting.",
         "timeout": "This is taking longer than usual. Try again or check your connection.",
-        "generic": "We couldn't process your resume. Make sure it's a valid PDF and try again."
+        "generic": "We couldn't process your resume. Make sure it's a valid PDF and try again.",
+        "jobUrlUnreadable": "We couldn't read that job link. Paste the job description text instead."
       }
     },
     "profile": {
@@ -1297,7 +1301,8 @@
       "download": {
         "preparing": "Preparing PDF...",
         "errorTitle": "The PDF didn't download",
-        "errorDescription": "Your resume is saved. Try the download again in a moment."
+        "errorDescription": "Your resume is saved. Try the download again in a moment.",
+        "signInAgain": "You were signed out. Sign in again, then download your resume."
       }
     },
     "history": {
