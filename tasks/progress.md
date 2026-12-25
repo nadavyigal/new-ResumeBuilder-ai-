@@ -1,3 +1,12 @@
+# 2026-12-25: Google Analytics loads on the live site only
+
+Current Phase: Clean measurement: local and preview runs must not count as visits.
+Active Story: Google Analytics tag moved to src/components/google-analytics.tsx, rendered only when VERCEL_ENV is production.
+Next Recommended Story: Remove the Google Analytics paragraph from the verify skill in PR #239, whichever PR merges second.
+Blockers: founder merge; then check the tag still loads on the live site.
+Last Validation: 2026-12-25 lint 0 errors, tsc 0, Jest 1369 passed, build ok, local browser run made no Google request.
+Last Updated: 2026-12-25
+
 # 2026-12-19: scripts/check.sh and REVIEW.md (agent guardrails Wave 2)
 
 Current Phase: Agent guardrails Wave 2: one pre-done check command plus review rules in every product repo.
