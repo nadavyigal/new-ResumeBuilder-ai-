@@ -32,7 +32,7 @@ Help job seekers fit their resume to a specific job: paste the job, see what is 
 - Resumely Match Score (keyword and formatting fit against the pasted job, an estimate)
 - Professional template rendering
 - PDF/DOCX export
-- No charge before the StoreKit gate: monetization is off (`MONETIZATION_ENABLED`, default off). Pricing is decided, not built (see Business Model)
+- Paid PDF exports in the iPhone app, after the free ones. The web app does not charge (see Business Model)
 - Supabase auth (email/password)
 
 ### Out of Scope (Backlog)
@@ -43,11 +43,11 @@ Help job seekers fit their resume to a specific job: paste the job, see what is 
 - Bulk processing
 
 ## Business Model
-Updated 2026-10-29: pricing v2, founder-approved plan `plans/resumely-pricing-v2.md` in ResumeBuilder-IOS-APP (v3). Supersedes the 2026-10-14 D1 shape ($3.99/1, $12.99/5, $19.99/10, no subscription).
-- Today: free. No paywall, no charge, no visible "Premium" before the StoreKit gate (EXD-009, EXD-029, EXD-018).
-- Decided shape (iOS only): the Match Score is free and unlimited for everyone; only PDF exports are paid. Every real account gets 3 free PDF exports once (`welcome_export_grant()`). Packs `resumely.exports.5.v2` ($3.99, 5 exports) and `resumely.exports.14` ($7.99, 14 exports); monthly subscription `resumely.pro.monthly` ($9.99, unlimited exports, fair use 40 per billing period, `subscription_export_cap()`). The v1 packs are retired from sale but a paid v1 transaction is still honored. Credits never expire.
+Updated 2026-12-25. Pricing v2 (founder-approved plan `plans/resumely-pricing-v2.md` in ResumeBuilder-IOS-APP, v3) has been on since 2026-11-08 (EXD-041, `docs/qa/2026-11-08-billing-switch-preflight.md`).
+- Today: the web app is free. The iPhone app charges for PDF exports after the free ones, through Apple in-app purchase. The switch is `EXPORT_CREDITS_ENABLED` (`src/lib/export-credits.ts`).
+- Shape (iOS only): the Match Score is free and unlimited for everyone; only PDF exports are paid. Every real account gets 3 free PDF exports once (`welcome_export_grant()`). Packs `resumely.exports.5.v2` ($3.99, 5 exports) and `resumely.exports.14` ($7.99, 14 exports); monthly subscription `resumely.pro.monthly` ($9.99, unlimited exports, fair use 40 per billing period, `subscription_export_cap()`). The app no longer offers the v1 packs, but a paid v1 transaction is still honored. Credits never expire.
 - Server side: `supabase/migrations/20261030094500_pricing_v2.sql` (welcome grant, subscriptions, fair use in `unlock_export`), `/api/v1/iap/verify` and `/api/v1/iap/notifications` handle the subscription, `/api/v1/credits` returns the plan state.
-- Built only when all four StoreKit gate conditions hold (plan, Track 2). The old Stripe route has been removed; no Stripe code remains in `src/` (checked 2026-11-11).
+- There is no Stripe code in `src/` (checked 2026-12-25).
 
 ## Main Tech Stack
 
@@ -58,7 +58,7 @@ Updated 2026-10-29: pricing v2, founder-approved plan `plans/resumely-pricing-v2
 | Database + Auth | Supabase (PostgreSQL + RLS) |
 | AI | OpenAI (GPT-4o or GPT-4o-mini depending on cost/quality trade-off) |
 | Storage | Supabase Storage (resume files) |
-| Payments | None live. Planned: Apple in-app purchase (StoreKit), gated |
+| Payments | Apple in-app purchase (StoreKit) in the iPhone app, checked on the server (`/api/v1/iap/*`) |
 | Deployment | Vercel |
 
 ## Repository Layout
@@ -87,7 +87,7 @@ new-ResumeBuilder-ai-/       ← repo root, the Next.js app (run all commands fr
 
 ## Known Risks
 - OpenAI latency on long resumes → use streaming + `maxDuration = 60`
-- Stripe webhook secret misconfiguration → common cause of payment failures
+- Apple purchase checks → a wrong bundle ID or environment setting stops a real purchase from being granted
 - Supabase RLS gaps → test with non-service-role client before shipping
 - PDF parsing quality → third-party parsers vary; test with real resume samples
 
@@ -113,15 +113,13 @@ new-ResumeBuilder-ai-/       ← repo root, the Next.js app (run all commands fr
 - Use `supabase-server.ts` (service role) only in Route Handlers, never expose to client
 - Test RLS by querying as a regular user, not as the service role
 
-### ADR-002: Freemium via Stripe (not usage-based billing)
+### ADR-002: Payments through Apple only
 
-**Superseded 2026-10-14** by founder decision D1 (iOS credit packs, StoreKit, gated). Kept for history.
+**Decision:** The iPhone app sells PDF exports through Apple in-app purchase. The web app does not charge. This replaced the first ADR-002 (a free and premium tier through Stripe Checkout) on 2026-10-14, founder decision D1.
 
-**Decision:** Simple free/premium tier with Stripe Checkout. One free optimization per user enforced by checking `optimizations` table count in the API route before calling OpenAI.
-
-**Reason:** Simplest implementation. No Stripe metering needed.
+**Reason:** Export is the moment of value, and Apple already handles payment on the phone.
 
 **Consequences:**
-- Gate check lives in `/api/optimize` before the OpenAI call
-- Stripe webhook updates a `is_premium` flag on the `profiles` table
-- Webhook secret must be set correctly — this is a recurring misconfiguration risk
+- The server checks every purchase with Apple before it grants exports: `/api/v1/iap/verify` and `/api/v1/iap/notifications`
+- The export gate is `unlock_export` in the database, called through `src/lib/export-credits.ts`
+- The Match Score never sits behind payment

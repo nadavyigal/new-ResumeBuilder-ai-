@@ -1,3 +1,12 @@
+# 2026-12-25: verify skill (run the app before committing)
+
+Current Phase: Agent setup: a verify skill that runs the app, then short product, design and security docs.
+Active Story: Review findings fixed, including a port check in the verify command; review results are in the PR comment.
+Next Recommended Story: After merge, use the verify skill on the next visible change.
+Blockers: Founder merge (agent-policy change).
+Last Validation: 2026-12-25 scripts/check.sh: 1364 passed, 81 skipped. Later edits are docs only; verify command starts and stops as written.
+Last Updated: 2026-12-25
+
 # 2026-12-19: scripts/check.sh and REVIEW.md (agent guardrails Wave 2)
 
 Current Phase: Agent guardrails Wave 2: one pre-done check command plus review rules in every product repo.
