@@ -36,7 +36,11 @@ function getSafeRelativePath(value: string | null) {
   }
 }
 
-/** The check this browser ran. An id that is only in the URL may be anyone's. */
+/**
+ * The check this visitor came here to keep. It has to be both named in the URL,
+ * which only the checker's own buttons do, and stored in this browser. An id only
+ * in the URL may be anyone's; one only in storage may be an earlier visitor's.
+ */
 function getOwnAtsSession(urlSessionId: string | null) {
   const stored = localStorage.getItem(ATS_SESSION_STORAGE_KEY);
   return stored && stored === urlSessionId?.trim() ? stored : null;
@@ -100,7 +104,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         // Get the current origin for the redirect URL
         const origin = typeof window !== 'undefined' ? window.location.origin : '';
         const localePrefix = locale === defaultLocale ? '' : `/${locale}`;
-        const pendingSessionId = localStorage.getItem(ATS_SESSION_STORAGE_KEY);
+        const pendingSessionId = getOwnAtsSession(searchParams.get("session_id"));
 
         const nextParam = getSafeRelativePath(searchParams.get("next"));
         const callbackQuery = new URLSearchParams();
@@ -176,8 +180,6 @@ export function AuthForm({ mode }: AuthFormProps) {
           });
         }
 
-        // Only a check named in the URL. A stored one may belong to an earlier
-        // visitor on this browser, and signing in is not a request to import it.
         if (data.user) {
           await carryAtsSession(
             data.user.id,

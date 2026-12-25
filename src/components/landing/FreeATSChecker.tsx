@@ -225,8 +225,9 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
 
   const signInHref = scoreData ? `/auth/signin?${authQuery(scoreData.sessionId)}` : "/auth/signin";
 
-  const handleSignup = async (source: "tailor" | "save") => {
-    const activeSessionId = scoreData?.sessionId ?? sessionId;
+  const handleSignup = async (source: "tailor" | "save" | "rate_limit") => {
+    // Only a check seen on this visit: the stored id may be an earlier visitor's.
+    const activeSessionId = scoreData?.sessionId ?? null;
 
     // The sign-up page sends a signed-in user straight to the dashboard, without
     // the check. Carry it over here instead.
@@ -391,7 +392,11 @@ export function FreeATSChecker({ heading }: FreeATSCheckerProps = {}) {
                     />
                   </div>
                   {step === "rate-limited" && rateLimitResetAt && (
-                    <RateLimitMessage resetAt={rateLimitResetAt} onBackToChecker={handleBackToChecker} />
+                    <RateLimitMessage
+                      resetAt={rateLimitResetAt}
+                      onSignup={() => handleSignup("rate_limit")}
+                      onBackToChecker={handleBackToChecker}
+                    />
                   )}
                 </div>
               )}

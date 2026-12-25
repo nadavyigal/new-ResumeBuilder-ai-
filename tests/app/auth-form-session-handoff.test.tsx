@@ -198,6 +198,24 @@ describe('AuthForm anonymous ATS session handoff', () => {
     expect(push).toHaveBeenCalledWith('/dashboard');
   });
 
+  it("does not import an earlier visitor's check on a plain sign-up", async () => {
+    searchParams = new URLSearchParams();
+    window.localStorage.setItem('ats_session_id', 'earlier-visitor');
+    (signUp as any).mockResolvedValue({
+      data: { user: { id: 'user-1', email_confirmed_at: '2026-07-03T09:00:00.000Z' }, session: null }, error: null,
+    });
+    const { AuthForm } = require('@/components/auth/auth-form');
+    await act(async () => root.render(<AuthForm mode="signup" />));
+    await act(async () => {
+      container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await flushReact();
+    // Neither now nor through the confirmation email.
+    expect(JSON.stringify((signUp as any).mock.calls)).not.toContain('earlier-visitor');
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith('/dashboard');
+  });
+
   it('keeps the check for a retry when it could not be carried over', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     global.fetch = jest.fn(async () => ({ ok: false, status: 500, text: async () => '' })) as unknown as typeof fetch;

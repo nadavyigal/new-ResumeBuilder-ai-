@@ -91,6 +91,22 @@ describe('FreeATSChecker after the check', () => {
     expect(push.mock.calls).toEqual([['/dashboard']]);
   });
 
+  async function signUpFromLimit() {
+    await check(429, { resetAt: new Date(Date.now() + 3_600_000).toISOString() });
+    const cta = [...container.querySelectorAll('button')].find((button) => button.textContent === 'cta');
+    await act(async () => cta?.click());
+    return push.mock.calls.at(-1)?.[0];
+  }
+
+  it('keeps the check when the weekly limit is reached after a score', async () => {
+    await check(200, score);
+    expect(await signUpFromLimit()).toBe('/auth/signup?next=%2Fdashboard&session_id=session-1');
+  });
+
+  it('names no check at the limit when this visit had no score', async () => {
+    expect(await signUpFromLimit()).toBe('/auth/signup?next=%2Fdashboard');
+  });
+
   it('keeps the check on the log-in links once there is a score', async () => {
     await check(200, score);
     const links = [...container.querySelectorAll('a[href^="/auth/signin"]')].map((a) => a.getAttribute('href'));
