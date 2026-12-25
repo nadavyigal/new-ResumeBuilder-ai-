@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Heebo } from "next/font/google";
-import Script from "next/script";
 import { headers } from "next/headers";
+import { GoogleAnalytics } from "@/components/google-analytics";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { Toaster } from "@/components/ui/toaster";
@@ -131,19 +131,7 @@ export default async function RootLayout({
         >
           Skip to main content
         </a>
-        {/* Google Analytics */}
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-QEC1MEVSCW"
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', 'G-QEC1MEVSCW');
-          `}
-        </Script>
+        <GoogleAnalytics />
 
         <PostHogProvider>
           <AuthProvider>
