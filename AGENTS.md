@@ -2,6 +2,11 @@
 
 **Run `scripts/check.sh` before saying done.** (Lint, typecheck and Jest, the same as CI. Review rules: `REVIEW.md`.)
 
+## Before you change something a user can see
+- Read `PRODUCT.md` (who it is for, what it may promise) and `DESIGN.md` (colors, type, components).
+- Data, sign-in, payments, uploads or AI input: read `docs/security-principles.md`.
+- Before you commit, run the `verify` skill (`.agents/skills/verify/SKILL.md`): it runs the app and tries to break the change.
+
 ## Project Structure & Module Organization
 - `src/app`: Next.js routes, API handlers, layouts and pages.
 - `src/components`: Reusable React components (PascalCase files).
@@ -24,8 +29,8 @@
 - Run `npm run lint` locally before pushing.
 
 ## Testing Guidelines
-- No formal unit test suite configured yet.
-- If adding tests, prefer Vitest/Jest; place under `src/__tests__` and co-locate as needed.
+- Jest runs the unit, contract, API and agent tests in `tests/` (`npx jest`). Playwright runs the browser tests in `e2e/`.
+- Add new Jest tests under `tests/`, next to the closest existing ones.
 - Aim for focused tests on utilities and API routes; keep fixtures small and deterministic.
 
 ## Commit & Pull Request Guidelines
