@@ -3,7 +3,6 @@ name: Resumely web
 description: Calm light interface, one deep blue, round controls, English and Hebrew.
 colors:
   primary: "hsl(216 65% 33%)"
-  primary-hover: "hsl(216 65% 27%)"
   primary-foreground: "hsl(210 40% 99%)"
   background: "hsl(210 30% 98%)"
   foreground: "hsl(215 28% 17%)"
@@ -64,7 +63,7 @@ A quiet, light workspace for someone under stress. Cool near-white background, w
 
 ## Colors
 
-- **Deep blue** (`--color-primary`): main button, links, focus ring. One main button per view. 8.4:1 on the background.
+- **Deep blue** (`--color-primary`): main button, links. Hover is `bg-primary/90`. One main button per view. 8.4:1 on the background.
 - **Pale blue** (`--color-secondary`): quiet fills and second-level buttons.
 - **Pale green** (`--color-accent`) with dark green text: matched, done, good news. Not a second action color.
 - **Red** (`--color-destructive`): delete and real errors only. Never for a low Match Score, which is information.
@@ -74,7 +73,7 @@ Use the token classes (`bg-primary`, `text-muted-foreground`). No new hex values
 
 ## Typography
 
-Geist for English, Heebo for Hebrew; `[dir="rtl"]` switches the font. Bold headings with tight tracking, plain body. Form fields stay at 16px so iPhones do not zoom in. Keep reading text under 75 characters a line.
+Geist for English, Heebo for Hebrew; `[dir="rtl"]` switches the font. Bold headings with tight tracking, plain body. Form fields should show at 16px on phones, or iPhones zoom in. Check it: `ui/input.tsx` sets `text-sm`. Keep reading text under 75 characters a line.
 
 ## Elevation
 
@@ -82,7 +81,7 @@ Almost flat. Cards have a 2px border and a small shadow. Depth comes from white 
 
 ## Components
 
-- **Buttons** (`ui/button.tsx`): pill shape, 48px high. Use the existing variants.
+- **Buttons** (`ui/button.tsx`): pill shape, 48px high by default. Use the existing variants. The `sm` size is 40px, so do not use it for a main phone action.
 - **Cards** (`ui/card.tsx`): 24px corners, 32px padding. Never a card inside a card.
 - **Fields** (`ui/input.tsx`): pill shape, always with a visible label. The placeholder is not the label.
 - **States**: loading, empty and error are part of the component. An error says what to do next.

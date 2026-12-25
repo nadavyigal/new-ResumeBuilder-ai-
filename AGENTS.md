@@ -29,8 +29,8 @@
 - Run `npm run lint` locally before pushing.
 
 ## Testing Guidelines
-- Jest runs the unit, contract, API and agent tests in `tests/` (`npx jest`). Playwright runs the browser tests in `e2e/`.
-- Add new Jest tests under `tests/`, next to the closest existing ones.
+- Jest runs the unit, contract, API and agent tests in `tests/` and in `__tests__` folders under `src/` (`npx jest`). Playwright runs the browser tests in `e2e/`.
+- Add new Jest tests next to the closest existing ones.
 - Aim for focused tests on utilities and API routes; keep fixtures small and deterministic.
 
 ## Commit & Pull Request Guidelines
