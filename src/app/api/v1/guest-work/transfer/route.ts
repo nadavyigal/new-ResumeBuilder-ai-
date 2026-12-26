@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { captureServerEvent } from '@/lib/posthog-server';
-import { createRouteHandlerClient, createServiceRoleClient } from '@/lib/supabase-server';
+import { createServiceRoleClient } from '@/lib/supabase-server';
 
 /**
  * POST /api/v1/guest-work/transfer: moves a guest's work to the account they
@@ -17,11 +17,17 @@ import { createRouteHandlerClient, createServiceRoleClient } from '@/lib/supabas
  * stale.
  */
 export async function POST(request: NextRequest) {
-  const supabase = await createRouteHandlerClient(request);
+  // The bearer token only: createRouteHandlerClient also accepts a cookie, and a
+  // stale cookie could send the work to someone else's account.
+  const accountToken = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  if (!accountToken) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  const serviceRole = createServiceRoleClient();
   const {
     data: { user: account },
     error: accountError,
-  } = await supabase.auth.getUser();
+  } = await serviceRole.auth.getUser(accountToken);
   if (accountError || !account) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -35,7 +41,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 });
   }
 
-  const serviceRole = createServiceRoleClient();
   const {
     data: { user: guest },
     error: guestError,
@@ -43,7 +48,7 @@ export async function POST(request: NextRequest) {
   if (guestError || !guest) {
     // Only a clear refusal from the auth server means the token is dead.
     const status = guestError?.status ?? 0;
-    if (status >= 400 && status < 500 && status !== 429) {
+    if ([400, 401, 403, 404].includes(status)) {
       return NextResponse.json({ error: 'guest_session_expired' }, { status: 410 });
     }
     console.error('Guest session check failed', { status });

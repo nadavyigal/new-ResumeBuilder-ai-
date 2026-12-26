@@ -27,18 +27,23 @@ function loadRoute({
   }));
   const rpc = jest.fn(async (_fn: string, _params: Record<string, unknown>) => rpcResult);
   const getGuest = jest.fn(async (_token: string) => ({ data: { user: guest }, error: guestError }));
+  // One server client checks both tokens, each passed in by hand.
+  const getUser = async (token: string) =>
+    token === 'account-token' ? { data: { user: account }, error: null } : getGuest(token);
   const capture = jest.fn(async (_id: string, _event: string, _props: Record<string, unknown>) => undefined);
   jest.doMock('@/lib/supabase-server', () => ({
     __esModule: true,
+    // A browser cookie for someone else: it must never pick the destination.
     createRouteHandlerClient: async () => ({
-      auth: { getUser: async () => ({ data: { user: account }, error: null }) },
+      auth: { getUser: async () => ({ data: { user: { id: 'cookie-user', is_anonymous: false } }, error: null }) },
     }),
-    createServiceRoleClient: () => ({ rpc, auth: { getUser: getGuest } }),
+    createServiceRoleClient: () => ({ rpc, auth: { getUser } }),
   }));
   jest.doMock('@/lib/posthog-server', () => ({ __esModule: true, captureServerEvent: capture }));
   const { POST } = require('@/app/api/v1/guest-work/transfer/route');
-  const send = async (body: unknown) => {
-    const response = await POST({ json: async () => body, headers: { get: () => null } } as any);
+  const send = async (body: unknown, authorization: string | null = 'Bearer account-token') => {
+    const headers = { get: (name: string) => (name.toLowerCase() === 'authorization' ? authorization : null) };
+    const response = await POST({ json: async () => body, headers } as any);
     return { status: response.status, body: await response.json() };
   };
   return { send, rpc, getGuest, capture };
@@ -61,6 +66,12 @@ describe('POST /api/v1/guest-work/transfer', () => {
   it('refuses a caller with no session', async () => {
     const { send, rpc } = loadRoute({ account: null });
     expect(await send({ guestToken: 'guest-token' })).toEqual({ status: 401, body: { error: 'Unauthorized' } });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('refuses a caller with only a cookie', async () => {
+    const { send, rpc } = loadRoute();
+    expect((await send({ guestToken: 'guest-token' }, null)).status).toBe(401);
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -89,7 +100,7 @@ describe('POST /api/v1/guest-work/transfer', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it.each([0, undefined, 429, 503])('asks for a retry when the auth server fails with status %s', async (status) => {
+  it.each([0, undefined, 408, 429, 503])('asks for a retry when the auth server fails with status %s', async (status) => {
     const { send, rpc } = loadRoute({ guest: null, guestError: { message: 'fetch failed', status } });
     expect(await send({ guestToken: 'guest-token' })).toEqual({ status: 503, body: { error: 'transfer_unavailable' } });
     expect(rpc).not.toHaveBeenCalled();

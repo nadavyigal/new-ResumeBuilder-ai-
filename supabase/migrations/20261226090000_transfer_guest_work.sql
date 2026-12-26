@@ -29,6 +29,10 @@ declare
   v_total integer := 0;
   v_optimizations integer := 0;
 begin
+  -- Two calls for the same guest run one after the other, so the work can
+  -- never be split between two accounts.
+  perform pg_advisory_xact_lock(hashtextextended('guest_work:' || p_guest_id::text, 0));
+
   if not exists (select 1 from auth.users where id = p_guest_id and is_anonymous is true) then
     return jsonb_build_object('status', 'not_a_guest', 'optimizations', 0);
   end if;
@@ -36,11 +40,8 @@ begin
     return jsonb_build_object('status', 'account_required', 'optimizations', 0);
   end if;
 
-  -- Two calls for the same guest run one after the other, so the work can
-  -- never be split between two accounts.
-  perform pg_advisory_xact_lock(hashtextextended('guest_work:' || p_guest_id::text, 0));
-
-  -- resume_design_assignments references profiles(user_id).
+  -- resume_design_assignments references profiles(user_id). 0 credits is how
+  -- every new account starts; ensure_welcome_grant gives the free exports.
   insert into public.profiles (id, user_id, plan_type, optimizations_used, credit_balance)
   values (gen_random_uuid(), p_account_id, 'free', 0, 0)
   on conflict (user_id) do nothing;
