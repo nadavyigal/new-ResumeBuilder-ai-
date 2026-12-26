@@ -36,7 +36,7 @@ async function verifyTables() {
 
   for (const table of tablesToCheck) {
     try {
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from(table)
         .select('*')
         .limit(1);

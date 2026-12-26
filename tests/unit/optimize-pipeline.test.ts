@@ -10,7 +10,6 @@
 // factory functions, and import `jest` from '@jest/globals' only for
 // the test-body helpers (expect, describe, it, beforeEach).
 
-/* eslint-disable @typescript-eslint/no-require-imports */
 import { describe, it, expect, beforeEach } from '@jest/globals';
 
 // ---------------------------------------------------------------------------

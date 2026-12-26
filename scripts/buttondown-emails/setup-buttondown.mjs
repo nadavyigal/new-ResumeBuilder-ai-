@@ -83,11 +83,11 @@ async function apiRequest(endpoint, method = 'GET', body = null) {
 async function verifyConnection() {
   console.log('Verifying Buttondown API connection...');
   try {
-    const data = await apiRequest('/newsletters');
+    await apiRequest('/newsletters');
     // If we get here, the connection is good
     console.log('  Connected successfully.');
     return true;
-  } catch (err) {
+  } catch {
     // Try the ping endpoint or just check auth
     try {
       const response = await fetch(`${API_BASE}/emails`, {
