@@ -27,7 +27,7 @@ const translations: Record<string, string> = {
   'landing.uploadForm.wordCount': '{count} words',
   'landing.uploadForm.urlHelper': 'Paste a public job post URL and we will fetch the description.',
   'landing.uploadForm.checking': 'Running ATS check...',
-  'landing.uploadForm.submit': 'Get my Match Score',
+  'landing.uploadForm.submit': 'Check my fit',
   'landing.uploadForm.invalidUrl': 'Enter a valid job post URL.',
   'landing.uploadForm.hints.resumeRequired': 'Upload your resume to start.',
   'landing.uploadForm.hints.jobDescriptionRequired': 'Paste the job description to continue.',

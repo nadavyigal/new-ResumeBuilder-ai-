@@ -20,9 +20,9 @@
   },
   "landing": {
     "atsChecker": {
-      "badge": "Resumely Match Score",
+      "badge": "Resumely Match Score (an estimate)",
       "title": "Paste the job. See what's missing. Fix it.",
-      "description": "Upload your resume as a PDF and paste the job posting. You get a Resumely Match Score, the skills the job asks for that your resume does not show yet, and the first fixes to make.",
+      "description": "Upload your resume as a PDF and paste the job posting. You get a Resumely Match Score, our own estimate of fit, plus the skills the job asks for that your resume does not show yet and the first fixes to make.",
       "badges": {
         "atsSafe": "Fit before you apply",
         "topFixes": "Missing skills surfaced",
@@ -60,7 +60,7 @@
       "wordCount": "{count} words",
       "urlHelper": "We'll grab the job description from this link.",
       "checking": "Analyzing...",
-      "submit": "Show Me My Score"
+      "submit": "Check my fit"
     },
     "loadingState": {
       "title": "Analyzing your resume",
@@ -68,7 +68,7 @@
       "steps": {
         "parsing": "Parsing your resume",
         "keywords": "Extracting keywords",
-        "scoring": "Calculating your Match Score",
+        "scoring": "Estimating your Match Score",
         "improvements": "Finding quick wins"
       },
       "elapsed": "Time so far:"
@@ -160,8 +160,8 @@
       }
     },
     "share": {
-      "messageLinkedIn": "I just ran my resume through Resumely and scored {score}/100! See how your resume performs: {url}",
-      "messageTwitter": "I just ran my resume through Resumely and scored {score}/100! See how your resume performs: {url}",
+      "messageLinkedIn": "Resumely estimates that my resume fits this job at {score}/100. See how yours fits: {url}",
+      "messageTwitter": "Resumely estimates that my resume fits this job at {score}/100. See how yours fits: {url}",
       "label": "Share on {platform}",
       "platform": {
         "linkedin": "LinkedIn",
@@ -209,7 +209,7 @@
         },
         {
           "title": "See what's missing",
-          "description": "Review your Resumely Match Score and top gaps."
+          "description": "Review your estimated Match Score and top gaps."
         },
         {
           "title": "Tailor and export",
@@ -241,7 +241,7 @@
     "quickWins": {
       "title": "{count} Changes That Could Raise Your Match Score",
       "potential": "≈ +{points} points (estimate)",
-      "note": "These are AI-generated suggestions based on what recruiters search for. Customize them to match your actual experience.",
+      "note": "These AI suggestions come from the job you pasted. Edit them to match your actual experience.",
       "card": {
         "badge": "Fix #{index}",
         "points": "≈ +{points} pts (estimate)",
