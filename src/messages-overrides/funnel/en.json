@@ -115,7 +115,7 @@
         "scoring": "Calculating your Match Score",
         "improvements": "Preparing top fixes"
       },
-      "progress": "{percent}% complete"
+      "elapsed": "Time so far:"
     },
     "share": {
       "messageLinkedIn": "I just ran my resume through Resumely and scored {score}/100. Try yours here: {url}",

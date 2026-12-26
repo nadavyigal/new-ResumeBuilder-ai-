@@ -1,5 +1,13 @@
 # Lessons Learned — ResumeBuilder
 
+## A progress bar needs real progress behind it (2026-12-26)
+
+**Symptom:** the free check said "100% complete" after 3.6 seconds, under "usually takes 20-30 seconds", while the last step was still spinning.
+
+**Root cause:** `LoadingState` advanced on a 1.2s timer. The check is one request that sends no progress events, so the percentage and the ticks were invented.
+
+**Rule:** show a percentage or a tick only when the server reports it. Otherwise show what is true: what the check does and how long it has run. Pinned by `tests/app/loading-state-honest-progress.test.tsx`.
+
 ## A secret-scanning hook only catches the shapes it lists (2026-11-11)
 
 **Symptom:** a Supabase personal access token sat in `mcp.json` in this public repo for 13 months, and a production `service_role` key sat in `full-verification.js` for 10.

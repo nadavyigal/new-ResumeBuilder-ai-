@@ -116,7 +116,7 @@
         "scoring": "מחשבים את ציון ההתאמה שלכם",
         "improvements": "מכינים את התיקונים החשובים"
       },
-      "progress": "{percent}% הושלם"
+      "elapsed": "זמן שעבר:"
     },
     "share": {
       "messageLinkedIn": "העברתי את קורות החיים שלי ב-Resumely וקיבלתי ציון {score}/100. נסו גם: {url}",

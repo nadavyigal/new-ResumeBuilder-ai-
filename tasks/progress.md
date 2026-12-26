@@ -1,3 +1,12 @@
+# 2026-12-26: Free check loading screen stops saying "100% complete" early
+
+Current Phase: Free check trust fixes on the web home and ATS checker pages.
+Active Story: LoadingState shows real elapsed time; the timer-driven percentage and step ticks are gone (EN + HE).
+Next Recommended Story: founder reviews and merges this PR, then story 5 of the AEO plan (p24).
+Blockers: founder yes to merge (deploys the site).
+Last Validation: 2026-12-26 lint 0 errors, tsc 0, Jest 1367 passed, 81 skipped, build pass, browser check EN + HE.
+Last Updated: 2026-12-26
+
 # 2026-12-19: scripts/check.sh and REVIEW.md (agent guardrails Wave 2)
 
 Current Phase: Agent guardrails Wave 2: one pre-done check command plus review rules in every product repo.
