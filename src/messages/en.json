@@ -70,7 +70,8 @@
         "keywords": "Extracting keywords",
         "scoring": "Calculating your Match Score",
         "improvements": "Finding quick wins"
-      }
+      },
+      "elapsed": "Time so far:"
     },
     "rateLimit": {
       "title": "You've hit the free limit",
