@@ -58,4 +58,15 @@ describe('LoadingState', () => {
     act(() => { jest.advanceTimersByTime(53_000); });
     expect(elapsed()).toBe('1:05');
   });
+
+  it('announces the check once, after the empty status region is on the page', () => {
+    // Screen readers announce changes to a live region, not text it mounts with.
+    const status = container.querySelector('[role="status"]');
+    expect(status?.textContent).toBe('');
+    act(() => { jest.advanceTimersByTime(1000); });
+    expect(container.querySelector('[role="status"]')).toBe(status);
+    expect(status?.textContent).toBe('title. subtitle');
+    act(() => { jest.advanceTimersByTime(40_000); });
+    expect(status?.textContent).toBe('title. subtitle');
+  });
 });

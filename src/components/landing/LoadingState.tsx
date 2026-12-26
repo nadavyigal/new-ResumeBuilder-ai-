@@ -18,6 +18,15 @@ function formatElapsed(seconds: number) {
 export function LoadingState() {
   const t = useTranslations("landing.loadingState");
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [announced, setAnnounced] = useState(false);
+
+  useEffect(() => {
+    // Screen readers announce changes to a live region, not text it mounts with,
+    // so the region starts empty and is filled a moment later.
+    const timeout = setTimeout(() => setAnnounced(true), 150);
+
+    return () => clearTimeout(timeout);
+  }, []);
 
   useEffect(() => {
     // Measured from the start time: browsers slow timers down in background tabs.
@@ -35,10 +44,11 @@ export function LoadingState() {
         <Loader2 className="w-8 h-8 animate-spin" />
       </div>
       <div className="space-y-2">
-        <div role="status" className="space-y-2">
-          <h3 className="text-xl font-semibold text-foreground">{t("title")}</h3>
-          <p className="text-sm text-foreground/60">{t("subtitle")}</p>
-        </div>
+        <p role="status" className="sr-only">
+          {announced ? `${t("title")}. ${t("subtitle")}` : ""}
+        </p>
+        <h3 className="text-xl font-semibold text-foreground">{t("title")}</h3>
+        <p className="text-sm text-foreground/60">{t("subtitle")}</p>
         <p className="text-xs text-foreground/60">
           {t("elapsed")}{" "}
           <bdi dir="ltr" data-testid="loading-elapsed" className="tabular-nums">
