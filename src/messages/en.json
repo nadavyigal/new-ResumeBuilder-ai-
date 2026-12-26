@@ -88,6 +88,7 @@
       "explainer": "Based on formatting + keyword match vs the job you paste. Not affiliated with any ATS vendor.",
       "fit": {
         "label": "Estimated fit",
+        "scoreNote": "Estimated fit vs this job, not a hiring guarantee.",
         "note": "An estimate of your fit for this job, not a hiring guarantee.",
         "verdicts": {
           "Strong": "Strong",

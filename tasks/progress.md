@@ -254,4 +254,10 @@ push and automatic Preview; production changes remain on hold. No merge or
 production configuration/deployment is authorized. See `docs/gtm/growth-loop/2026-11-02-pr205-handoff.md` for checks, limitations and
 the exact commit/push, configuration and deployment approval sequence.
 
+## 2026-10-11 — Hebrew free-check fixes (PR #165)
+
+- Last Completed Story: Hebrew free-check fixes (PR #165, branch fix/he-free-check-bidi): English AI text keeps LTR punctuation in the result cards, and the score note is translated (`landing.score.fit.scoreNote`)
+- Last Validation: 2026-10-11 bidi fix: new `tests/app/free-check-results-bidi.test.tsx` 7/7 (red before the fix); full `npx jest` 18 suites / 77 tests failing on both branch and main (identical, pre-existing), branch adds 1 suite / 7 passing tests; `eslint` on changed files exit 0; `tsc --noEmit` 27 errors on both branch and main, none in changed files; `npm run build` passes; browser check on local `/he` at 402x874 with the check API stubbed: every English block computes `direction: ltr`, periods at line end. Score note: bidi test 7/7 incl. a new translated-note test, `funnel-i18n-parity` 4/4.
+- Last Updated: 2026-10-11
+
 Older entries: [tasks/archive/progress-to-2026-10-29.md](archive/progress-to-2026-10-29.md).

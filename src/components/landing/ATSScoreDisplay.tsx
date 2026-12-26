@@ -51,7 +51,7 @@ export function ATSScoreDisplay({ data, onSignup, onCheckAnother, checksRemainin
             <div className="text-xs font-semibold text-foreground/60">
               {t("fit.label")}
             </div>
-            <div className="text-2xl font-bold text-foreground">{t(`fit.verdicts.${verdict}`)}</div>
+            <div dir="auto" className="text-2xl font-bold text-foreground">{t(`fit.verdicts.${verdict}`)}</div>
             <p className="mt-1 text-xs text-foreground/60">{t("fit.note")}</p>
           </div>
         )}
