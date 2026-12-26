@@ -1,5 +1,11 @@
 # Lessons Learned — ResumeBuilder
 
+## A new table with a user_id needs a guest rule (2026-12-26)
+
+**Symptom:** a guest finished a résumé, signed in, and it was gone. Sign-in returns a new user id, and row security hid the guest's rows.
+
+**Rule:** every table with a `user_id` either moves in `transfer_guest_work` or is listed as left behind. `scripts/tests/guest-work-transfer-local-db.mjs` fails when a table is in neither list.
+
 ## A secret-scanning hook only catches the shapes it lists (2026-11-11)
 
 **Symptom:** a Supabase personal access token sat in `mcp.json` in this public repo for 13 months, and a production `service_role` key sat in `full-verification.js` for 10.
