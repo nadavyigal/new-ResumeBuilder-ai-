@@ -1,5 +1,11 @@
 # Lessons Learned — ResumeBuilder
 
+## A new table with a user_id needs a guest rule (2026-12-26)
+
+**Symptom:** a guest finished a résumé, signed in, and it was gone. Sign-in returns a new user id, and row security hid the guest's rows.
+
+**Rule:** every table with a `user_id` either moves in `transfer_guest_work` or is listed as left behind. `scripts/tests/guest-work-transfer-local-db.mjs` fails when a table is in neither list.
+
 ## A progress bar needs real progress behind it (2026-12-26)
 
 **Symptom:** the free check said "100% complete" after 3.6 seconds, under "usually takes 20-30 seconds", while the last step was still spinning.

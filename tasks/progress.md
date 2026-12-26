@@ -1,3 +1,11 @@
+# 2026-12-26: a guest's work moves to their account at sign-in (server half)
+
+Current Phase: guest résumé kept at sign-in; web and iOS PRs open, nothing merged or deployed.
+Active Story: POST /api/v1/guest-work/transfer plus migration 20261226090000 (transfer_guest_work), not applied to production.
+Next Recommended Story: founder applies the migration, deploys web, then ships the iOS build, in that order.
+Blockers: founder yes for the production migration and deploy.
+Last Validation: 2026-12-26 lint, tsc, full Jest, local database test, and simulator run against a local Supabase.
+
 # 2026-12-26: Free check loading screen stops saying "100% complete" early
 
 Current Phase: Free check trust fixes on the web home and ATS checker pages.
