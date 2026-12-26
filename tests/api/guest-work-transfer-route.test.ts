@@ -100,7 +100,7 @@ describe('POST /api/v1/guest-work/transfer', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it.each([0, undefined, 408, 429, 503])('asks for a retry when the auth server fails with status %s', async (status) => {
+  it.each([0, undefined, 404, 408, 429, 503])('asks for a retry when the auth server fails with status %s', async (status) => {
     const { send, rpc } = loadRoute({ guest: null, guestError: { message: 'fetch failed', status } });
     expect(await send({ guestToken: 'guest-token' })).toEqual({ status: 503, body: { error: 'transfer_unavailable' } });
     expect(rpc).not.toHaveBeenCalled();

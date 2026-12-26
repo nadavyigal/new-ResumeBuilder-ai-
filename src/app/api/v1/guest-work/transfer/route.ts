@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
   if (guestError || !guest) {
     // Only a clear refusal from the auth server means the token is dead.
     const status = guestError?.status ?? 0;
-    if ([400, 401, 403, 404].includes(status)) {
+    if (status === 401 || status === 403) {
       return NextResponse.json({ error: 'guest_session_expired' }, { status: 410 });
     }
     console.error('Guest session check failed', { status });
